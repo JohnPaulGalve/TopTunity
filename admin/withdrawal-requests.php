@@ -8,6 +8,7 @@ $active_client = "withdraw";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load withdrawal requests and select the requested request, or the first available.
 $all  = toptunity_admin_withdrawals();
 $want = isset($_GET['id']) ? (string) $_GET['id'] : '';
 $sel  = null;
@@ -20,6 +21,7 @@ if (!$sel) {
     }
 }
 
+// Process or reject the selected pending withdrawal and report the result.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $sel) {
     $action = $_POST['action'] ?? '';
     $reason = trim($_POST['reason'] ?? '');

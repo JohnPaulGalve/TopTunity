@@ -14,6 +14,7 @@ $real    = tt_freelancer_money();   // real balance only (the limit for withdraw
 $field_errors = [];
 $form    = ['amount' => '', 'method' => 'gcash', 'account' => ''];
 
+// Validate withdrawal details and submit a request only when all checks pass.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['amount']  = isset($_POST['amount']) ? $_POST['amount'] : '';
     $form['method']  = isset($_POST['method']) && isset($methods[$_POST['method']]) ? $_POST['method'] : 'gcash';
@@ -37,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Refresh earnings and balance data for the summary and transaction tables.
 $money = toptunity_freelancer_earnings();
 $real  = tt_freelancer_money();              // real balance only (the limit for withdrawals)
 

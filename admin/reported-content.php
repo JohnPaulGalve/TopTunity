@@ -9,6 +9,7 @@ $active_client = "reported";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Apply the chosen report action and return to the same list/filter context.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $report_id = (string) ($_POST['report_id'] ?? '');
     $act = (string) ($_POST['action'] ?? '');
@@ -22,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
+// Count report statuses, filter the list, and choose the requested report.
 $all   = toptunity_admin_reports();
 $tab   = isset($_GET['tab']) && in_array($_GET['tab'], ['pending', 'resolved'], true) ? $_GET['tab'] : 'all';
 $counts = ['all' => count($all), 'pending' => 0, 'resolved' => 0];

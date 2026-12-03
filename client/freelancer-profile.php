@@ -18,6 +18,7 @@ if (!$f) {
     $id  = $ids[0];
     $f   = toptunity_freelancer($id);
 }
+// Check whether this freelancer is already in the client's saved list.
 $saved = in_array($id, toptunity_saved_freelancer_ids(), true);
 
 $page_title = $f['name'];

@@ -24,6 +24,7 @@ $form = [
 $form = tt_apply_profile_form($form);
 $errors = [];
 
+// Handle profile-photo removal, avatar selection, and photo-upload actions.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['remove_photo'])) {
     tt_remove_photo();
     tt_flash('Your profile photo was removed.');
@@ -45,6 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['photo'])) {
     exit;
 }
 
+// Validate and save the freelancer's profile details.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($form as $k => $v) { $form[$k] = trim(isset($_POST[$k]) ? $_POST[$k] : ''); }
     if ($form['name'] === '')                       { $errors[] = 'Please enter your full name.'; }

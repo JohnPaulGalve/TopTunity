@@ -19,6 +19,7 @@ $errors = [];
 $form   = ['name' => '', 'email' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Consent is required before any registration details are processed.
     if (empty($_POST['terms'])) {
         header('Location: ' . $base_url . 'pages/register.php?role=' . urlencode($role));
         exit;
@@ -28,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['email'] = trim(isset($_POST['email']) ? $_POST['email'] : '');
     $password      = isset($_POST['password']) ? $_POST['password'] : '';
 
+    // Validate the submitted profile and password before inserting the account.
     if ($form['name'] === '')                                   { $errors[] = 'Please enter your full name.'; }
     if (!filter_var($form['email'], FILTER_VALIDATE_EMAIL))     { $errors[] = 'Please enter a valid email address.'; }
     if (strlen($password) < 8 || !preg_match('/\d/', $password)) { $errors[] = 'Your password must be at least 8 characters and include a number.'; }

@@ -1,6 +1,7 @@
 -- TopTunity database schema (MySQL / MariaDB, utf8mb4)
 -- Import once:  mysql -u root -p toptunity < database/schema.sql
 
+-- Account identities and role-specific profile details.
 CREATE TABLE IF NOT EXISTS users (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name          VARCHAR(120) NOT NULL,
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS freelancer_profiles (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Shared category and skill catalog, including freelancer skill assignments.
 CREATE TABLE IF NOT EXISTS categories (
   id   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(120) NOT NULL UNIQUE
@@ -52,6 +54,7 @@ CREATE TABLE IF NOT EXISTS freelancer_skills (
   FOREIGN KEY (skill_id) REFERENCES skills(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Client projects, required skills and freelancer proposals.
 CREATE TABLE IF NOT EXISTS projects (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   client_id    INT UNSIGNED NOT NULL,
@@ -91,6 +94,7 @@ CREATE TABLE IF NOT EXISTS proposals (
   FOREIGN KEY (freelancer_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Simulated project payments and freelancer withdrawal requests.
 CREATE TABLE IF NOT EXISTS payments (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   project_id  INT UNSIGNED NOT NULL,
@@ -113,6 +117,7 @@ CREATE TABLE IF NOT EXISTS withdrawals (
   FOREIGN KEY (freelancer_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Private conversations and account notifications.
 CREATE TABLE IF NOT EXISTS messages (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   sender_id   INT UNSIGNED NOT NULL,
@@ -137,6 +142,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Member reviews, content reports and project disputes.
 CREATE TABLE IF NOT EXISTS reviews (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   reviewer_id INT UNSIGNED NOT NULL,
@@ -176,6 +182,7 @@ CREATE TABLE IF NOT EXISTS disputes (
   FOREIGN KEY (filed_by) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Administrative activity history and application settings.
 CREATE TABLE IF NOT EXISTS audit_logs (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id    INT UNSIGNED NULL,

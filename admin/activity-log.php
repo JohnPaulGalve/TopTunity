@@ -21,6 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clear_log'])) {
     exit;
 }
 
+// Build the requested search, action, and date filters for the audit-log query.
 $q       = trim(isset($_GET['q']) ? $_GET['q'] : '');
 $action  = isset($_GET['action']) ? $_GET['action'] : '';
 $from    = isset($_GET['from']) ? $_GET['from'] : '';
@@ -41,6 +42,7 @@ if ($from !== '' && $errors === []) { $where[] = 'a.created_at >= ?'; $params[] 
 if ($to !== '' && $errors === [])   { $where[] = 'a.created_at <= ?'; $params[] = $to . ' 23:59:59'; }
 $sql_where = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 
+// Count matching records, then fetch only the current page and available action filters.
 $count = db()->prepare("SELECT COUNT(*) FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id" . $sql_where);
 $count->execute($params);
 $total = (int) $count->fetchColumn();
@@ -55,6 +57,7 @@ $rows = $stmt->fetchAll();
 
 $actions = db()->query("SELECT DISTINCT action FROM audit_logs ORDER BY action")->fetchAll(PDO::FETCH_COLUMN);
 
+// Preserve the active filters when creating pagination links.
 $qs = function ($extra) use ($q, $action, $from, $to) {
     return 'activity-log.php?' . http_build_query(array_filter(array_merge(['q' => $q, 'action' => $action, 'from' => $from, 'to' => $to], $extra), function ($v) { return $v !== '' && $v !== null; }));
 };

@@ -8,6 +8,7 @@ $active_client = "dashboard";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load the freelancer's profile, activity, income, and recent communication.
 $me        = toptunity_current_freelancer();
 $proposals = toptunity_freelancer_proposals();
 $projects  = toptunity_freelancer_projects();
@@ -21,6 +22,7 @@ foreach (tt_real_listing() as $np) {
     if ($np['age_h'] <= 168 && tt_skill_match($np['skills'], $skills) > 0) { $new_match_count++; }
 }
 
+// Combine demo and database proposal states and derive the dashboard totals.
 $real_statuses = tt_freelancer_db_proposal_statuses();   // real proposals sent by this freelancer
 $pending  = count(array_filter($proposals, function ($p) { return $p['status'] === 'pending'; }))
           + count(array_filter($real_statuses, function ($st) { return $st === 'pending'; }));

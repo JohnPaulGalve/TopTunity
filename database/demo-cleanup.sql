@@ -32,11 +32,15 @@ WHERE user_id IN (
 OR (
   owner_type IN ('project', 'deliverable')
   AND owner_id IN (
-    SELECT id FROM projects
+    SELECT id + 1000 FROM projects
     WHERE client_id IN (SELECT id FROM users WHERE email LIKE '%@demo.toptunity.local')
        OR freelancer_id IN (SELECT id FROM users WHERE email LIKE '%@demo.toptunity.local')
   )
 );
+
+-- Contact inquiries are not linked to users, so remove demo-address submissions directly.
+DELETE FROM contact_inquiries
+WHERE email LIKE '%@demo.toptunity.local';
 
 DELETE FROM audit_logs
 WHERE user_id IN (

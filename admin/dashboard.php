@@ -8,6 +8,7 @@ $active_client = "dashboard";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Gather platform totals used by the dashboard summary cards.
 $users   = toptunity_admin_users();
 $clients = count(array_filter($users, function ($u) { return $u['role'] === 'client'; }));
 $freel   = count(array_filter($users, function ($u) { return $u['role'] === 'freelancer'; }));
@@ -17,6 +18,7 @@ $fee = tt_service_fee();
 $money = toptunity_admin_money_totals();
 $notes = array_slice(toptunity_admin_notifications(), 0, 5);
 {
+    // Prepare project-status counts, monthly payment series, and user-growth figures for charts.
     $status_labels = ['open' => 'Open', 'past' => 'Past Deadline', 'ongoing' => 'Ongoing', 'overdue' => 'Overdue',
                       'completed' => 'Completed', 'closed' => 'Closed', 'suspended' => 'Suspended', 'cancelled' => 'Cancelled', 'removed' => 'Removed'];
     $status_counts = array_fill_keys(array_keys($status_labels), 0);

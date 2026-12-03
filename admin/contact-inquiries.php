@@ -9,6 +9,7 @@ $active_client = "inquiries";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load inquiries and choose the requested item, falling back to the first available.
 $all  = toptunity_admin_inquiries();
 $want = isset($_GET['id']) ? $_GET['id'] : '';
 $sel  = null;
@@ -17,6 +18,7 @@ if (!$sel && $all) { $sel = $all[0]; }
 
 $errors = [];
 $reply  = isset($_POST['reply']) ? trim($_POST['reply']) : ($sel ? 'Hi ' . explode(' ', $sel['name'])[0] . '! ' : '');
+// Save the response for the selected inquiry; email delivery is handled separately.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $sel) {
     if (!empty($sel['real'])) {
         $err = tt_reply_contact_inquiry((int) substr($sel['id'], 2), $reply);

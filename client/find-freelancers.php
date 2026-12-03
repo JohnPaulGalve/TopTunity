@@ -8,6 +8,8 @@ $base_url      = (rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/') . '/');
 $active_client = "freelancers";
 
 require_once __DIR__ . '/../includes/data.php';
+
+// Load freelancer data and normalize search, filter, sort, and pagination inputs.
 tt_handle_favourite();
 
 $all   = toptunity_freelancers();
@@ -29,6 +31,7 @@ foreach ($all as $f) { foreach ($f['skills'] as $s) { $skill_counts[$s] = ($skil
 ksort($skill_counts);
 if ($skill !== '' && !isset($skill_counts[$skill])) { $skill = ''; }
 
+// Apply text, skill, and work-group filters, then sort by the requested criterion.
 $results = array_values(array_filter($all, function ($f) use ($q, $skill, $group) {
     if ($group !== '' && !in_array($group, $f['groups'] ?? [], true)) { return false; }
     if ($skill !== '' && !in_array($skill, $f['skills'], true)) { return false; }
@@ -49,6 +52,7 @@ usort($results, function ($a, $b) use ($sort) {
 });
 
 $total       = count($results);
+// Clamp the page number and select the visible result slice.
 $total_pages = max(1, (int) ceil($total / $per_page));
 $page        = min($page, $total_pages);
 $visible     = array_slice($results, ($page - 1) * $per_page, $per_page);
@@ -56,6 +60,7 @@ $from        = $total ? ($page - 1) * $per_page + 1 : 0;
 $to          = ($page - 1) * $per_page + count($visible);
 
 $state = ['q' => $q, 'skill' => $skill, 'group' => $group, 'sort' => $sort, 'page' => $page];
+// Build a compact URL while omitting default or empty search parameters.
 function ff_url($state, $override = [])
 {
     $p = array_merge($state, $override);

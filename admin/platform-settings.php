@@ -13,6 +13,7 @@ $fee    = tt_service_fee();
 $errors = [];
 $value  = $fee;
 
+// Validate and save the new service-fee rate before redirecting with feedback.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $value = isset($_POST['fee']) ? (int) $_POST['fee'] : 0;
     if ($value < 1 || $value > 50) { $errors[] = 'The service fee must be between 1% and 50%.'; }
@@ -24,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Read the date the current rate took effect for the settings summary.
 $settings_file = tt_settings_file();
 $since = 'January 15, 2026';
 if ($settings_file && file_exists($settings_file)) {

@@ -10,6 +10,7 @@ $active_client = "projects";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load the selected project and its database or sample contract/proposal state.
 $projects = toptunity_client_projects();
 $id       = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 $p        = isset($projects[$id]) ? $projects[$id] : null;
@@ -32,7 +33,9 @@ if (!$db_mode && $p) {
         if ($sf) { $p['freelancer'] = $sf['name']; }
     }
 }
+$fee_percent = tt_project_service_fee_percent($db_row ?: []);
 
+// Process client review, cancellation, work-log, submission, and contract actions.
 if ($p && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $act = $_POST['action'] ?? '';
     if ($db_mode && $act === 'rate_freelancer') {
@@ -343,7 +346,10 @@ include '../includes/client-nav.php';
         <?php endif; ?>
 
         <?php foreach ($props as $pr):
-          $is_selected = $p['freelancer'] && $pr['name'] === $p['freelancer'] && $db_row['contract_status'] !== 'none';
+          $is_selected = $db_mode
+              && !empty($db_row['freelancer_id'])
+              && (int) $pr['fid'] === (int) $db_row['freelancer_id']
+              && in_array($pr['status'] ?? '', ['selected', 'pending', 'not_selected'], true);
           $can_select  = $db_row['status'] === 'open' && $db_row['contract_status'] === 'none'
               && empty($db_row['freelancer_id']) && in_array($pr['status'] ?? 'pending', ['pending', 'not_selected'], true);
         ?>
@@ -415,7 +421,7 @@ include '../includes/client-nav.php';
                 <a href="#" class="btn btn--row-outline">Cancel</a>
                 <form method="post" action="project-tracking.php?id=<?= (int) $id ?>&amp;tab=proposals" style="display:inline;">
                   <input type="hidden" name="action" value="select">
-                  <input type="hidden" name="proposal" value="<?= (int) $pr['id'] ?>">
+                  <input type="hidden" name="proposal" value="<?= (int) $pr['key'] ?>">
                   <button type="submit" class="btn btn--select">Select Freelancer → Contract</button>
                 </form>
               </div>
@@ -454,7 +460,7 @@ include '../includes/client-nav.php';
       $label  = ['none' => 'Pending · not sent', 'pending' => 'Pending · awaiting freelancer', 'active' => 'Active', 'declined' => 'Declined', 'completed' => 'Completed'][$cs] ?? 'Pending';
       $agreed = $db_row['contract_status'] === 'none' ? (int) $db_row['budget'] : (int) $db_row['agreed_amount'];
       if ($db_row['billing_type'] === 'hourly') { $agreed = (int) $db_row['hourly_rate'] * (int) $db_row['max_hours']; }
-      $fee = tt_fee_for($agreed);
+      $fee = tt_fee_for($agreed, $fee_percent);
       $is_hourly = $db_row['billing_type'] === 'hourly';
     ?>
       <div class="two-col">
@@ -518,7 +524,7 @@ include '../includes/client-nav.php';
               <h3>Payment, revision and dispute rules</h3>
               <ul>
                 <li><?= $is_hourly ? 'Hourly: you log approved hours; you are billed on the End Date, up to the maximum hours. Unused amounts are refunded.' : 'Fixed Price: the agreed amount is held after you deposit it and released when you approve the work.' ?></li>
-                <li>A <?= (int) tt_service_fee() ?>% platform service fee is deducted from the freelancer's payment.</li>
+                <li>A <?= (int) $fee_percent ?>% platform service fee is deducted from the freelancer's payment.</li>
                 <li>Either side can file a dispute while the project is ongoing.</li>
                 <li>All payments are simulated (no real money is used).</li>
               </ul>
@@ -549,13 +555,13 @@ include '../includes/client-nav.php';
           <section class="box">
             <h2>Summary</h2>
             <div class="kv"><span>Agreed amount</span><strong id="summary_agreed">₱<?= number_format($agreed) ?></strong></div>
-            <div class="kv"><span>Platform service fee (<?= (int) tt_service_fee() ?>%)</span><strong id="summary_fee" style="color:var(--color-error-base);">– ₱<?= number_format($fee) ?></strong></div>
+            <div class="kv"><span>Platform service fee (<?= (int) $fee_percent ?>%)</span><strong id="summary_fee" style="color:var(--color-error-base);">– ₱<?= number_format($fee) ?></strong></div>
             <div class="kv"><span>Freelancer receives</span><strong id="summary_net" style="color:var(--color-teal-dark);">₱<?= number_format($agreed - $fee) ?></strong></div>
           </section>
           <?php if ($is_hourly && $cs === 'none'): ?>
           <script>
           (function() {
-            var FEE_RATE = <?= (int) tt_service_fee() ?>; // platform fee setting, in percent
+            var FEE_RATE = <?= (int) $fee_percent ?>; // platform fee setting, in percent
             var origUpdate = window.updateBudget;
             window.updateBudget = function() {
               if (origUpdate) origUpdate();
@@ -666,7 +672,7 @@ include '../includes/client-nav.php';
               <span>Maximum Hours <strong><?= (int) $tracking['max_hours'] ?> h</strong></span>
               <span>To be billed <strong>₱<?= number_format($hours_approved * ($p['rate'] ?? 0)) ?></strong></span>
             </div>
-            <p class="note-line">Billed on the End Date: approved hours × hourly rate (minus <?= (int) tt_service_fee() ?>% service fee) goes to the freelancer. The unused deposit is refunded. Hours not reviewed by the End Date count as approved.</p>
+            <p class="note-line">Billed on the End Date: approved hours × hourly rate (minus <?= (int) $fee_percent ?>% service fee) goes to the freelancer. The unused deposit is refunded. Hours not reviewed by the End Date count as approved.</p>
           </section>
 
           <!-- Submitted work -->

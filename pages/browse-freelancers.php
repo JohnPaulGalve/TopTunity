@@ -78,6 +78,7 @@ $to          = $offset + count($visible);
 
 $state = ['q' => $q, 'skill' => $skill, 'group' => $group, 'sort' => $sort, 'page' => $page];
 
+/** Build a directory link while preserving the active search, filters and sort. */
 function fr_url($state, $override = [])
 {
     $params = array_merge($state, $override);
@@ -169,10 +170,13 @@ function fr_url($state, $override = [])
         </div>
 
         <?php if (!$visible): ?>
-          <div class="empty-state">
-            <h3>No freelancers match your search</h3>
-            <p>Try a different keyword or clear the skill filter.</p>
-            <a href="browse-freelancers.php" class="btn btn--teal-outline">Clear search and filter</a>
+          <div class="empty-state empty-state--design">
+        <div class="empty-art empty-art--illustration">
+          <img src="<?= e(tt_image_url($base_url, 'images/Illustrations/Empty State and Not found/empty.svg')) ?>" alt="">
+        </div>
+            <h3>No freelancers found</h3>
+            <p>Try another keyword or skill.</p>
+            <a href="browse-freelancers.php" class="btn btn--outline">Clear Filter</a>
           </div>
         <?php else: ?>
           <div class="listing">

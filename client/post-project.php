@@ -1,19 +1,21 @@
 <?php
 /**
  * client/post-project.php - Post a new project, or edit one of your own projects (?id=N).
- * Saves to storage/projects.json, so the project appears on the dashboard and My Projects.
+ * Validates project details, saves the project and its attachments, then returns to My Projects.
  */
+// Set the page access role, navigation state, and shared database-backed helpers.
 $user_role     = "client";
 $base_url      = (rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/') . '/');
 $active_client = "post";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load the active categories and skills used to populate and validate the form.
 $categories = toptunity_category_catalog();
 $skill_catalog = toptunity_skill_catalog();
 $skill_names = array_keys($skill_catalog);
 
-/* Edit mode: only projects this client posted (saved ones) can be edited */
+/* Edit mode: only projects this client posted (saved ones) can be edited. */
 $edit_id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 $saved   = tt_saved_projects_for_current_user();
 $editing = ($edit_id && isset($saved[$edit_id])) ? $saved[$edit_id] : null;
@@ -23,6 +25,7 @@ if ($edit_id && !$editing) {
     exit;
 }
 
+// Populate an edit form from the selected project, or initialize an empty new-project form.
 $form = $editing ? [
     'title'       => $editing['title'],
     'description' => $editing['intro'],
@@ -39,9 +42,10 @@ $form = $editing ? [
     'budget' => '', 'rate' => '', 'max_hours' => '', 'deadline' => '', 'files' => [],
 ];
 
-/* Submitted form */
+/* Process submissions: normalize input values, then validate them on the server. */
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Convert request data to the types and shapes expected by the validators and save functions.
     $in = [
         'title'       => trim(isset($_POST['title']) ? $_POST['title'] : ''),
         'description' => trim(isset($_POST['description']) ? $_POST['description'] : ''),
@@ -54,6 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'deadline'    => isset($_POST['deadline']) ? $_POST['deadline'] : '',
     ];
 
+    // Validate required text, category, skill membership, and billing-specific limits.
     if (mb_strlen($in['title']) < 5)                       { $errors[] = 'Please enter a project title (at least 5 characters).'; }
     if (mb_strlen($in['title']) > 120)                     { $errors[] = 'The project title can be at most 120 characters.'; }
     if ($in['description'] === '')                         { $errors[] = 'Please describe the project.'; }
@@ -76,6 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($in['max_hours'] < 1)                          { $errors[] = 'Enter the maximum hours.'; }
         if ($in['max_hours'] > 500)                        { $errors[] = 'The maximum hours cannot be more than 500.'; }
     }
+    // Require a valid date and prevent a new project from starting with a past deadline.
     $d = DateTime::createFromFormat('Y-m-d', $in['deadline']);
     if (!$d || $d->format('Y-m-d') !== $in['deadline']) {
         $errors[] = 'Please choose a deadline.';
@@ -85,12 +91,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $form = $in + ['files' => $editing ? $editing['files'] : []];
     $uploads = ['files' => [], 'errors' => []];
+    // Upload attachments only after project fields pass validation.
     if (!$errors) {
         $uploads = tt_handle_uploads('attachments');
         $errors = array_merge($errors, $uploads['errors']);
         if ($errors) { tt_discard_uploads($uploads['files']); }
     }
 
+    // Build the normalized record and save it as either an update or a new project.
     if (!$errors) {
         $record = [
             'title'     => $in['title'],
@@ -126,6 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Derive display values used by the form and shared page layout.
 $is_hourly = $form['type'] === 'hourly';
 $max_desc  = 3000;
 
@@ -150,7 +159,7 @@ include '../includes/client-nav.php';
 
 <div class="post-layout">
 
-  <!-- ===================== FORM ===================== -->
+  <!-- Main form: project details, required skills, billing terms, deadline, and attachments. -->
   <form class="form-card" method="post" action="post-project.php<?= $editing ? '?id=' . (int) $edit_id : '' ?>" enctype="multipart/form-data">
 
     <div class="field">
@@ -192,7 +201,7 @@ include '../includes/client-nav.php';
       </div>
     </div>
 
-    <!-- Billing type -->
+    <!-- Billing selection controls which price fields are active and how the project is billed. -->
     <div class="field">
       <label>Billing Type</label>
       <div class="billing-wrap">
@@ -250,7 +259,7 @@ include '../includes/client-nav.php';
       <input class="input" type="date" id="deadline" name="deadline" value="<?= e($form['deadline']) ?>" min="<?= e(date('Y-m-d')) ?>" required>
     </div>
 
-    <!-- Attachments -->
+    <!-- Optional reference files are uploaded with the project and remain visible while editing. -->
     <div class="field">
       <label>Attachments <span style="font-weight:500; color:var(--color-muted-gray);">(optional)</span></label>
       <label class="dropzone">
@@ -279,7 +288,7 @@ include '../includes/client-nav.php';
     </div>
   </form>
 
-  <!-- ===================== SIDE ===================== -->
+  <!-- Supporting guidance: posting tips, service-fee explanation, and simulated-payment notice. -->
   <aside class="side-stack">
     <div class="tip-card">
       <h2><?= icon('info', 16) ?> Tips</h2>

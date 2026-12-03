@@ -33,6 +33,7 @@ foreach (db()->query("SELECT id, title FROM projects WHERE freelancer_id = $me_i
 }
 
 $errors = [];
+// Validate details and attachments, then create the selected report or dispute.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $details = trim(isset($_POST['details']) ? $_POST['details'] : '');
     if (mb_strlen($details) < 20) { $errors[] = 'Describe what happened (at least 20 characters).'; }

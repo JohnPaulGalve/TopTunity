@@ -9,6 +9,7 @@ $active_client = "disputes";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load disputes and select the requested record, or the first available dispute.
 $all  = toptunity_admin_disputes();
 $sel  = null;
 $want = isset($_GET['id']) ? $_GET['id'] : '';
@@ -21,6 +22,7 @@ $to_fl = isset($_POST['to_freelancer']) ? (int) $_POST['to_freelancer'] : (int) 
 $to_cl = isset($_POST['to_client']) ? (int) $_POST['to_client'] : (int) ceil(($sel['held'] ?? 0) / 2);
 $notes = trim(isset($_POST['notes']) ? $_POST['notes'] : '');
 
+// Persist an administrator's decision for the selected open dispute.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $sel) {
     $error = tt_admin_resolve_dispute((string) $sel['id'], (string) $decision_val, $to_fl, $to_cl, $notes);
     if ($error) {

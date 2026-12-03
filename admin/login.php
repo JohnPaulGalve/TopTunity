@@ -8,6 +8,7 @@ $base_url  = (rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/') . '/');
 
 require_once __DIR__ . '/../includes/auth.php';
 
+// End the current session when the admin logout action is requested.
 if (isset($_GET['action']) && $_GET['action'] === 'logout') {
     tt_logout();
     session_start();
@@ -15,6 +16,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'logout') {
     exit;
 }
 
+// Send an already-authenticated administrator directly to the dashboard.
 $u = tt_current_user();
 if ($u && $u['role'] === 'admin') {
     header('Location: ' . $base_url . 'admin/dashboard.php');
@@ -23,6 +25,7 @@ if ($u && $u['role'] === 'admin') {
 
 $error = '';
 $email = '';
+// Validate credentials and account eligibility before creating an admin session.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = trim(isset($_POST['email']) ? $_POST['email'] : '');
     $password = isset($_POST['password']) ? $_POST['password'] : '';

@@ -9,6 +9,7 @@ $active_client = "";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Handle account-detail or password updates, then redirect to prevent resubmission.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['current'])) {
         $err = tt_change_password($_POST['current'], $_POST['new'] ?? '', $_POST['confirm'] ?? ($_POST['new'] ?? ''));
@@ -21,6 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: ' . $_SERVER['REQUEST_URI']);
     exit;
 }
+
+// Reload the signed-in client's details for the settings form.
 $me = toptunity_current_client();
 
 $page_title = "Account Settings";

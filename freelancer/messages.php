@@ -11,10 +11,12 @@ require_once __DIR__ . '/../includes/data.php';
 $threads = toptunity_freelancer_threads();
 $q       = isset($_GET['q']) ? trim($_GET['q']) : '';
 $open    = isset($_GET['c']) ? (int) $_GET['c'] : 0;
+// Resolve the open conversation from either its list position or the other participant's ID.
 if (!isset($threads[$open])) { $open = 0; }
 if (isset($_GET['with'])) {
     foreach ($threads as $ti => $tt) { if (!empty($tt['real']) && (int) $tt['with'] === (int) $_GET['with']) { $open = $ti; } }
 }
+// Save real messages in the database and keep demo replies in the current session.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['message'])) {
     $t = $threads[$open] ?? null;
     if ($t && !empty($t['real'])) {
@@ -32,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['message'])) {
     }
     exit;
 }
+// Mark the active thread as read and merge any session-only demo replies.
 if (!empty($threads[$open]['real'])) { tt_mark_thread_read($threads[$open]['with']); }
 elseif (!empty($threads[$open])) { tt_mark_demo_thread_read($threads[$open]); $threads = toptunity_freelancer_threads(); }
 
@@ -42,10 +45,13 @@ if ($thread && empty($thread['real'])) {
     if (!empty($_SESSION[$dk][$key])) { $thread['messages'] = array_merge($thread['messages'], $_SESSION[$dk][$key]); }
 }
 
+// Filter conversations by participant or project name.
 $shown = [];
 foreach ($threads as $i => $t) {
     if ($q === '' || stripos($t['name'] . ' ' . $t['project'], $q) !== false) { $shown[$i] = $t; }
 }
+
+// Build a thread URL while retaining the current search term.
 
 $page_title = "Messages";
 include '../includes/header.php';

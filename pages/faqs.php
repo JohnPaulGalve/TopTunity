@@ -27,6 +27,7 @@ $items = array_values(array_filter($all, function ($f) use ($cat, $q) {
     return true;
 }));
 
+/** Build a FAQ search link from the selected category and query. */
 function faq_url($cat, $q)
 {
     $params = [];

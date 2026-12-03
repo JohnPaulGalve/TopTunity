@@ -9,6 +9,7 @@ $active_client = "";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Open a selected notification target or mark all client notifications as read.
 if (isset($_GET['open'])) {
     $target = tt_open_notification((string) $_GET['open'], 'client');
     if ($target) { header('Location: ' . $target); exit; }
@@ -19,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mark_all'])) {
     exit;
 }
 
-
+// Load notifications, apply the selected category, and count unread items.
 $all = toptunity_client_notifications_all();
 
 $tabs = [

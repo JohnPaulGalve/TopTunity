@@ -8,6 +8,7 @@ $active_client = "skills";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load the skill catalog and usage counts shown alongside each entry.
 $catalog = toptunity_skill_catalog();
 {
     $skill_rows = db()->query('SELECT s.name, COUNT(DISTINCT fs.freelancer_id) AS count
@@ -19,6 +20,7 @@ $catalog = toptunity_skill_catalog();
 }
 
 $errors = [];
+// Apply the requested add, rename, or removal to the chosen catalog type.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['catalog_action'] ?? 'add');
     $kind = (string) ($_POST['kind'] ?? 'skill');

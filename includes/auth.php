@@ -1,8 +1,7 @@
 <?php
 /**
  * includes/auth.php - sign in, sign up, sessions and access rules.
- * NEW FILE. Accounts are kept in storage/users.json until a database is connected.
- * Demo accounts are created the first time the file is needed.
+ * Account records are stored in MySQL; the active identity is kept in the PHP session.
  */
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/helpers.php';
@@ -11,6 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Recheck client and freelancer account status so a suspended account cannot keep using an old session.
 $session_user = $_SESSION['user'] ?? null;
 if ($session_user && in_array($session_user['role'], ['client', 'freelancer'], true)) {
     $status_stmt = db()->prepare('SELECT status FROM users WHERE id = ? AND role = ?');
@@ -34,6 +34,7 @@ function tt_csrf_token()
     return $_SESSION['csrf'];
 }
 
+/** Reject browser POST requests that do not carry the current session's CSRF token. */
 function tt_csrf_guard()
 {
     if (PHP_SAPI === 'cli' || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { return; }
@@ -45,6 +46,7 @@ function tt_csrf_guard()
     }
 }
 
+/** Add a hidden CSRF field to each rendered POST form. */
 function tt_csrf_inject($html)
 {
     $token = tt_csrf_token();
@@ -83,12 +85,14 @@ function tt_sign_in_blocked($email)
 
 /* Fallbacks so the site works even when PHP's mbstring extension is not installed. */
 if (!function_exists('mb_strlen')) {
+    /** Count Unicode characters when mbstring is unavailable. */
     function mb_strlen($str, $encoding = null)
     {
         return preg_match_all('/./su', (string) $str, $m) ?: strlen((string) $str);
     }
 }
 if (!function_exists('mb_substr')) {
+    /** Slice Unicode characters when mbstring is unavailable. */
     function mb_substr($str, $start, $length = null, $encoding = null)
     {
         preg_match_all('/./su', (string) $str, $m);
@@ -109,6 +113,7 @@ function tt_login($user)
     $_SESSION['user'] = ['id' => $user['id'], 'name' => $user['name'], 'email' => $user['email'], 'role' => $user['role']];
 }
 
+/** Record sign-out, clear session data and invalidate the session cookie. */
 function tt_logout()
 {
     if (tt_current_user()) { tt_audit('sign out'); }
@@ -120,6 +125,7 @@ function tt_logout()
     session_destroy();
 }
 
+/** Return the identity stored in this session, or null for a visitor. */
 function tt_current_user()
 {
     return isset($_SESSION['user']) ? $_SESSION['user'] : null;
@@ -204,7 +210,7 @@ function tt_brand_home()
    ========================================================================== */
 
 
-/** Adds any missing demo account (existing accounts are left alone). */
+/** Demo-account provisioning is disabled; real accounts are created through registration. */
 function tt_ensure_demo_accounts()
 {
     return;
@@ -240,6 +246,7 @@ function tt_request_password_reset($email, $base_url)
     $user = tt_find_user_by_email($email);
     if (!$user || $user['role'] === 'admin') { return; }
 
+    // Replace stale reset records, then store only a hash of the newly generated token.
     $token = bin2hex(random_bytes(32));
     $hash = hash('sha256', $token);
     $pdo = db();
@@ -274,6 +281,7 @@ function tt_complete_password_reset($token, $password, $confirm)
     if (strlen($password) < 8 || !preg_match('/\d/', $password)) { return 'Your password must be at least 8 characters and include a number.'; }
     if ($password !== $confirm) { return 'The passwords do not match.'; }
 
+    // Lock and consume the token in one transaction so it cannot be reused concurrently.
     $pdo = db();
     $pdo->beginTransaction();
     $stmt = $pdo->prepare('SELECT id, user_id FROM password_reset_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP FOR UPDATE');
@@ -298,14 +306,14 @@ function tt_complete_password_reset($token, $password, $confirm)
    in the code is never touched.
    ========================================================================== */
 
-/** The ids of the demo client and demo freelancer accounts. */
+/** IDs reserved for demo client and freelancer accounts; none are currently provisioned. */
 function tt_demo_ids()
 {
     return [];
 }
 
 
-/** Removes everything the demo accounts saved to the database. */
+/** Demo data reset is a no-op while demo accounts are disabled. */
 function tt_reset_demo_data()
 {
     return;
@@ -314,6 +322,7 @@ function tt_reset_demo_data()
    ACTIVITY / AUDIT LOG. Records who did what and when. A logging failure
    never stops the action itself.
    ========================================================================== */
+/** Append an audit entry without allowing logging failures to interrupt the user's action. */
 function tt_audit($action, $target = null, $user_id = null)
 {
     try {

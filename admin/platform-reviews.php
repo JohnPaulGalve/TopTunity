@@ -9,6 +9,7 @@ $active_client = "reviews";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Save the requested publish/hide status for the selected platform review.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $act = (string) ($_POST['action'] ?? '');
     $review_id = (string) ($_POST['review_id'] ?? '');
@@ -18,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
+// Load reviews and select the requested one, defaulting to the first available.
 $all  = toptunity_admin_reviews();
 $want = isset($_GET['id']) ? $_GET['id'] : '';
 $sel  = null;

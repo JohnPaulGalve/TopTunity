@@ -15,6 +15,7 @@ $reset_requested = isset($_GET['sent']);
 $reset_complete = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_reset'])) {
+    // Rate-limit valid requests before sending a reset link, regardless of account existence.
     $email = trim((string) ($_POST['email'] ?? ''));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $errors[] = 'Enter a valid email address.';
@@ -34,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_reset'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['set_password'])) {
+    // Accept a new password only while the submitted reset token remains valid.
     if (!$token_valid) {
         $errors[] = 'This reset link is invalid or expired. Request a new one.';
     } else {

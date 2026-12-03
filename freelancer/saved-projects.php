@@ -8,6 +8,8 @@ $base_url      = (rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/') . '/');
 $active_client = "";
 
 require_once __DIR__ . '/../includes/data.php';
+
+// Merge open sample listings and saved database projects for the freelancer's list.
 tt_handle_favourite();
 
 $ids   = toptunity_freelancer_saved_ids();

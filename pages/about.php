@@ -12,6 +12,7 @@ $page_title = "About Us";
 include '../includes/header.php';
 include '../includes/nav.php';
 
+// Derive the public profile and project statistics from the current site data.
 $freelancers = toptunity_freelancers();
 $projects    = toptunity_projects();
 $open_count  = count(array_filter($projects, function ($p) { return $p['status'] === 'Open'; }));

@@ -1,7 +1,6 @@
 <?php
 /**
  * freelancer/submit-proposal.php - Matches the Submit Proposal design.
- * Sending is not connected to a database yet.
  */
 $user_role     = "freelancer";
 $base_url      = (rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/') . '/');
@@ -47,6 +46,7 @@ $req     = $full ? $full['skills'] : [];
 $match   = tt_skill_match($req, $skills);
 $have    = count(array_intersect(array_map('strtolower', $req), array_map('strtolower', $skills)));
 $sent    = false;
+$my_proposal = null;
 // A project stops taking proposals once a freelancer is selected, or its status is no longer Open
 $closed_label = null;
 if ($db_project && ($db_project['status'] !== 'open' || !empty($db_project['freelancer_id']) || ($db_project['contract_status'] ?? 'none') !== 'none')) {
@@ -54,9 +54,16 @@ if ($db_project && ($db_project['status'] !== 'open' || !empty($db_project['free
                     [$db_project['status']] ?? (!empty($db_project['freelancer_id']) ? 'Freelancer selected' : 'Closed');
 }
 if ($db_project) {
-    foreach (tt_db_proposals($id) as $pr) { if ((int) $pr['freelancer_id'] === (int) (tt_current_user()['id'] ?? 0)) { $sent = true; } }
+    $proposal_stmt = db()->prepare('SELECT id, offer, days, cover_letter, status, created_at
+                                    FROM proposals WHERE project_id = ? AND freelancer_id = ? LIMIT 1');
+    $proposal_stmt->execute([(int) $db_project['id'], (int) (tt_current_user()['id'] ?? 0)]);
+    $my_proposal = $proposal_stmt->fetch() ?: null;
+    $sent = $my_proposal !== null;
 } else {
     foreach (toptunity_freelancer_proposals() as $pr) { if ($project && (int) $pr['project_id'] === $id) { $sent = true; } }
+}
+if ($my_proposal) {
+    $my_proposal['stage'] = tt_proposal_stage($my_proposal['status'], $db_project['contract_status'] ?? 'none');
 }
 $deadline_passed = $project && $project['deadline'] < date('Y-m-d');
 $project_saved = in_array($id, toptunity_freelancer_saved_ids(), true);
@@ -64,6 +71,7 @@ $project_saved = in_array($id, toptunity_freelancer_saved_ids(), true);
 $errors = [];
 $form   = ['offer' => '', 'days' => '', 'letter' => ''];
 
+// Validate proposal terms and save the proposal if the project is still open.
 if ($project && !$sent && !$deadline_passed && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($_POST['confirm'])) {
         header('Location: ' . $base_url . 'freelancer/submit-proposal.php?id=' . (int) $id);
@@ -89,7 +97,7 @@ if ($project && !$sent && !$deadline_passed && $_SERVER['REQUEST_METHOD'] === 'P
     }
 }
 
-$page_title = "Submit Proposal";
+$page_title = $sent ? 'Your Proposal' : 'Submit Proposal';
 include '../includes/header.php';
 include '../includes/client-nav.php';
 ?>
@@ -164,14 +172,36 @@ include '../includes/client-nav.php';
     </section>
 
     <section class="box">
-      <h2>Submit a Proposal</h2>
+      <h2><?= $sent ? 'Your Proposal' : 'Submit a Proposal' ?></h2>
       <?php if ($sent): ?>
-        <div class="empty-state empty-state--design" style="margin:0;">
-          <div class="empty-art"><?= icon('check-circle', 40) ?></div>
-          <h3>You already sent a proposal</h3>
-          <p>You can see its status in My Proposals.</p>
-          <a href="my-proposals.php" class="btn btn--dark">View My Proposals</a>
-        </div>
+        <?php if ($my_proposal):
+          $stage_labels = ['pending' => 'Pending', 'selected' => 'Selected', 'offer' => 'Offer sent',
+                           'ongoing' => 'Ongoing', 'completed' => 'Completed', 'not_selected' => 'Not Selected',
+                           'withdrawn' => 'Withdrawn', 'declined' => 'Declined'];
+          $stage_classes = ['pending' => 'pending', 'selected' => 'released', 'offer' => 'pending',
+                            'ongoing' => 'ongoing', 'completed' => 'released', 'not_selected' => 'cancelled',
+                            'withdrawn' => 'cancelled', 'declined' => 'cancelled'];
+          $stage = $my_proposal['stage'];
+        ?>
+          <div class="note-box" style="margin-top:0;">
+            <?= icon('check-circle', 14) ?> You submitted this proposal on <?= e(date('M d, Y', strtotime($my_proposal['created_at']))) ?>.
+            <span class="status status--<?= e($stage_classes[$stage] ?? 'pending') ?>"><?= e($stage_labels[$stage] ?? ucfirst(str_replace('_', ' ', $stage))) ?></span>
+          </div>
+          <div class="kv"><span><?= $project['type'] === 'hourly' ? 'Your hourly offer' : 'Your total offer' ?></span><strong>₱<?= number_format((int) $my_proposal['offer']) ?><?= $project['type'] === 'hourly' ? '/hr' : '' ?></strong></div>
+          <div class="kv"><span>Estimated completion</span><strong><?= (int) $my_proposal['days'] ?> days</strong></div>
+          <div class="field" style="margin-top:0.8rem;">
+            <label for="submitted-proposal-letter">Cover letter</label>
+            <textarea id="submitted-proposal-letter" class="input" rows="6" style="height:auto; padding:0.8rem; line-height:1.6; font-size:0.82rem;" readonly><?= e($my_proposal['cover_letter']) ?></textarea>
+          </div>
+          <a href="my-proposals.php" class="btn btn--dark">Back to My Proposals</a>
+        <?php else: ?>
+          <div class="empty-state empty-state--design" style="margin:0;">
+            <div class="empty-art"><?= icon('check-circle', 40) ?></div>
+            <h3>You already sent a proposal</h3>
+            <p>You can see its status in My Proposals.</p>
+            <a href="my-proposals.php" class="btn btn--dark">View My Proposals</a>
+          </div>
+        <?php endif; ?>
       <?php elseif ($closed_label): ?>
         <p class="muted">This project is no longer taking proposals<?= $closed_label === 'Freelancer selected' ? ' because a freelancer has already been selected' : ' (' . e(strtolower($closed_label)) . ')' ?>.</p>
       <?php elseif ($deadline_passed): ?>

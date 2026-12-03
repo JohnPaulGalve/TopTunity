@@ -8,6 +8,7 @@ $active_client = "payments";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load the transaction ledger, summary totals, and status-to-style mappings.
 $rows   = toptunity_admin_payments();
 $totals = toptunity_admin_money_totals();
 $cls    = ['held' => 'held', 'released' => 'released', 'paid' => 'released', 'refunded' => 'refunded'];

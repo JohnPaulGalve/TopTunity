@@ -12,6 +12,7 @@ $me    = toptunity_current_freelancer();
 $email = tt_current_user() ? tt_current_user()['email'] : '';
 $errors = [];
 
+// Validate account details and process any password or account update.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['new']) && $_POST['new'] !== '') {
         if (strlen($_POST['new']) < 8 || !preg_match('/\d/', $_POST['new'])) { $errors[] = 'Your new password must be at least 8 characters and include a number.'; }

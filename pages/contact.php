@@ -14,6 +14,7 @@ include '../includes/nav.php';
 $subjects = ['Account help', 'Projects and proposals', 'Payments and fees', 'Report a user', 'Technical issue', 'Other'];
 $errors = [];
 $form = ['name' => '', 'email' => '', 'subject' => '', 'message' => ''];
+// Validate the submitted inquiry and redirect only after it has been saved.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($form as $key => $value) { $form[$key] = trim((string) ($_POST[$key] ?? '')); }
     if (!in_array($form['subject'], $subjects, true)) { $errors[] = 'Choose a valid subject.'; }

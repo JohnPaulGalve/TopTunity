@@ -9,11 +9,13 @@ $active_client = "";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load the skill catalog and initialize the freelancer's saved selections.
 $catalog = toptunity_skill_catalog();
 $mine    = false ? toptunity_freelancer(1)['skills'] : [];
 if (tt_freelancer_saved_skills() !== null) { $mine = tt_freelancer_saved_skills(); }
 $errors  = [];
 
+// Normalize and validate the submitted skills before saving them.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $chosen = array_values(array_unique(array_filter(array_map('trim', (array) (isset($_POST['skills']) ? $_POST['skills'] : [])), 'strlen')));
     $bad    = array_filter($chosen, function ($s) use ($catalog) { return !isset($catalog[$s]); });

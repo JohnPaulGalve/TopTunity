@@ -9,6 +9,7 @@ $active_client = "proposals";
 require_once __DIR__ . '/../includes/data.php';
 
 // Your real proposals first, then the demo proposals (demo accounts only)
+// Record withdrawals for database proposals or session-only demo proposals.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'withdraw') {
     $wk = (string) ($_POST['key'] ?? '');
     if ($wk !== '' && $wk[0] === 'r') { tt_withdraw_real_proposal((int) substr($wk, 1)); }
@@ -16,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'withd
     header('Location: ' . $base_url . 'freelancer/my-proposals.php');
     exit;
 }
+// Merge real and sample proposals, then calculate status counts and filtered rows.
 $pw_sess = $_SESSION[tt_demo_session_key()]['proposal_withdrawn'] ?? [];
 $sample_props = array_map(function ($sp) use ($pw_sess) {
     $sp['key'] = 'd' . $sp['id'];

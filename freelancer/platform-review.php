@@ -9,6 +9,7 @@ $active_client = "";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load the freelancer's saved platform review as the form's initial state.
 $labels = [5 => 'Excellent', 4 => 'Very good', 3 => 'Good', 2 => 'Fair', 1 => 'Poor'];
 $rating = isset($_POST['rating']) ? max(1, min(5, (int) $_POST['rating'])) : 5;
 $text   = false ? 'Recommended Projects shows me jobs that actually match my PHP and MySQL skills. Contracts are clear and the ' . tt_service_fee() . '% fee is shown upfront. Most of my repeat clients found me through TopTunity.' : '';
@@ -16,6 +17,7 @@ $mine = tt_my_platform_review();
 if ($mine) { $rating = (int) $mine['rating']; $text = $mine['body']; }
 $errors = [];
 
+// Validate and save the submitted platform review.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $text = trim(isset($_POST['review']) ? $_POST['review'] : '');
     if (mb_strlen($text) < 20)      { $errors[] = 'Please write at least 20 characters.'; }

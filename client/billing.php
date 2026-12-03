@@ -9,8 +9,10 @@ $base_url      = (rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/') . '/');
 $active_client = "billing";
 
 require_once __DIR__ . '/../includes/data.php';
+// Settle any hourly projects whose billing period has ended before showing balances.
 tt_settle_due_hourly_projects();
 
+// Route submitted sample, deposit, or release actions through their matching handlers.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $site = (int) ($_POST['project'] ?? 0);
     $act  = $_POST['action'] ?? '';
@@ -32,6 +34,7 @@ $demo = false;
 $hourly   = toptunity_client_hourly_billing();     // demo hourly table (empty for real accounts)
 $real_projects = tt_client_billing_projects();
 
+// Calculate the displayed payment totals from payment statuses and real payment history.
 $sum = function ($statuses) use ($payments) {
     return array_sum(array_map(function ($x) use ($statuses) {
         return in_array($x['status'], $statuses, true) ? $x['amount'] : 0;
@@ -59,6 +62,7 @@ $history = array_values(array_filter($payments, function ($x) use ($filter) {
 
 $sample_held = array_filter($payments, function ($x) { return $x['status'] === 'held' && !empty($x['sample']); });
 
+// Apply the requested history filter before preparing the billing page.
 $page_title = "Billing and Payments";
 include '../includes/header.php';
 include '../includes/client-nav.php';
@@ -254,13 +258,13 @@ include '../includes/client-nav.php';
         $waiting_first = null;
         foreach ($real_projects as $wp) { if ($wp['contract_status'] === 'active' && empty($wp['escrow_status'])) { $waiting_first = $wp; break; } }
       ?>
-      <?php if ($waiting_first): $wamt = (int) $waiting_first['agreed_amount']; ?>
+      <?php if ($waiting_first): $wamt = (int) $waiting_first['agreed_amount']; $fee_percent = tt_project_service_fee_percent($waiting_first); ?>
         <p class="muted" style="margin-bottom:0.8rem;"><?= e($waiting_first['title']) ?> · <?= $waiting_first['billing_type'] === 'hourly' ? 'Hourly' : 'Fixed Price' ?></p>
         <?php if ($waiting_first['billing_type'] === 'hourly'): ?>
           <div class="kv"><span>Hourly rate</span><strong>₱<?= number_format($waiting_first['hourly_rate']) ?>/hr</strong></div>
           <div class="kv"><span>Maximum hours</span><strong><?= (int) $waiting_first['max_hours'] ?> hrs</strong></div>
         <?php endif; ?>
-        <div class="kv"><span>Platform service fee (<?= (int) tt_service_fee() ?>%)</span><strong style="color:var(--color-error-base);">−₱<?= number_format(tt_fee_for($wamt)) ?></strong></div>
+        <div class="kv"><span>Platform service fee (<?= (int) $fee_percent ?>%)</span><strong style="color:var(--color-error-base);">−₱<?= number_format(tt_fee_for($wamt, $fee_percent)) ?></strong></div>
         <p class="fee-note" style="margin:0 0 0.6rem;">Taken from the freelancer's payment when you release it.</p>
         <div class="kv" style="border-top:1px solid var(--color-border-gray); margin-top:0.4rem; padding-top:0.8rem;"><span>You pay</span><strong class="big" style="font-size:1rem;">₱<?= number_format($wamt) ?></strong></div>
         <p class="fee-note">Held until the End Date (<?= e(date('M d, Y', strtotime($waiting_first['deadline']))) ?>). Only approved hours are billed; the unused deposit is refunded.</p>

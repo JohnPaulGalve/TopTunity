@@ -2,8 +2,9 @@
 require_once __DIR__ . '/auth.php';
 /**
  * includes/data.php
- * Single source of project data for browse-projects.php and project-details.php.
- * Replace the body of toptunity_projects() with a database query later.
+ * Shared data access and shape helpers for marketplace pages and dashboards.
+ * Static project fixtures for detail pages; currently empty while live listings
+ * are loaded through their own database query.
  *
  * Each project:
  *   type       'hourly' | 'fixed'
@@ -13,6 +14,7 @@ require_once __DIR__ . '/auth.php';
  *   posted     Y-m-d
  */
 
+/** Return the static project fixtures used by detail pages; currently the list is empty. */
 function toptunity_projects()
 {
     return [];
@@ -71,6 +73,7 @@ function tt_set_user_avatar($asset)
     $old_photo = tt_user_photo((int) $user['id'], $user['role']);
     $table = $user['role'] === 'freelancer' ? 'freelancer_profiles' : 'client_profiles';
     $pdo = db();
+    // Commit the avatar choice and profile-photo reference change together.
     $pdo->beginTransaction();
     try {
         $pdo->prepare('UPDATE users SET avatar = ? WHERE id = ? AND role = ?')
@@ -82,6 +85,7 @@ function tt_set_user_avatar($asset)
         throw $e;
     }
 
+    // Remove the previous upload only after the new avatar choice has committed.
     if ($old_photo) {
         $path = dirname(__DIR__) . '/storage/uploads/' . basename($old_photo);
         if (is_file($path) && !unlink($path)) { error_log('TopTunity could not remove replaced profile photo: ' . basename($old_photo)); }
@@ -97,6 +101,7 @@ function toptunity_project($id)
 }
 
 /** Flat list in the shape browse-projects.php expects. */
+/** Static project fixtures for browse-projects.php; currently no sample rows are configured. */
 function toptunity_listing_sample()
 {
     return [];
@@ -106,6 +111,7 @@ function toptunity_listing_sample()
    FREELANCERS
    Used by browse-freelancers.php and freelancer-profile.php.
    ========================================================================== */
+/** Static freelancer fixtures for the public directory; currently no sample rows are configured. */
 function toptunity_freelancers_sample()
 {
     return [];
@@ -122,6 +128,7 @@ function toptunity_freelancer_by_name($name)
    TESTIMONIALS
    role: 'client' | 'freelancer'
    ========================================================================== */
+/** Return the latest published platform reviews in the shape used by testimonial cards. */
 function toptunity_testimonials()
 {
     $tpal = [['#FFEDD5', '#1E293B', 'long'], ['#CCFBF1', '#1E293B', 'short'], ['#DBEAFE', '#1E293B', 'bun']];
@@ -137,6 +144,7 @@ function toptunity_testimonials()
    FAQS
    category: 'clients' | 'freelancers' | 'payments'
    ========================================================================== */
+/** Return the help-center questions grouped by client, freelancer and payment topics. */
 function toptunity_faqs()
 {
     return [
@@ -169,6 +177,7 @@ function toptunity_faqs()
 /* ==========================================================================
    CLIENT AREA (no sample data)
    ========================================================================== */
+/** Provide the default profile fields used before client-specific details are loaded. */
 function toptunity_current_client_default()
 {
     $me = ['name' => '', 'company' => '', 'role' => 'Client', 'bg' => '#FFEDD5', 'hair' => '#1E293B', 'style' => 'long'];
@@ -305,6 +314,7 @@ function toptunity_client_hourly_billing()
 /* ==========================================================================
    CLIENT: REVIEWS RECEIVED (My Profile > My Reviews)
    ========================================================================== */
+/** Return the signed-in client's received review records. */
 function toptunity_client_reviews()
 {
     return tt_review_items((int) ((tt_current_user()['id'] ?? 0) ?? 0));
@@ -330,10 +340,10 @@ function toptunity_current_client()
 
 
 /* ==========================================================================
-   POSTED PROJECTS (saved to storage/projects.json, per client account)
+   POSTED PROJECTS (stored in MySQL and scoped to the signed-in client)
    ========================================================================== */
 
-/** Every project the signed-in client can see: the demo projects (demo account only) plus their own. */
+/** Return the signed-in client's projects in newest-first order. */
 function toptunity_client_projects()
 {
     $saved = tt_saved_projects_for_current_user();
@@ -348,6 +358,7 @@ function toptunity_client_projects()
 
 
 
+/** Format an uploaded file's byte count as a readable KB or MB value. */
 function tt_human_size($bytes)
 {
     return $bytes >= 1048576 ? number_format($bytes / 1048576, 1) . ' MB' : max(1, round($bytes / 1024)) . ' KB';
@@ -564,10 +575,11 @@ function toptunity_freelancer_notifications_demo()
 
 /* ==========================================================================
    ADMIN AREA
-   Admin pages show the whole platform: real accounts (storage/users.json),
-   posted projects (storage/projects.json) and the sample data below.
+   Admin pages show real accounts and projects from MySQL, alongside configured
+   sample data where available.
    ========================================================================== */
 
+/** Return the signed-in administrator's display profile. */
 function toptunity_current_admin()
 {
     $me = ['name' => 'Administrator', 'bg' => '#E2E8F0', 'hair' => '#1E293B', 'style' => 'short'];
@@ -753,6 +765,7 @@ function tt_project_is_removed($project)
     return is_array($project) && ($project['status'] ?? '') === 'removed';
 }
 
+/** Validate and apply an administrator's project moderation action. */
 function tt_admin_moderate_project($site_id, $action)
 {
     $user = tt_current_user();
@@ -844,6 +857,7 @@ function tt_admin_resolve_dispute($dispute_id, $decision, $to_freelancer, $to_cl
         $row = $d->fetch();
         if (!$row) { $pdo->rollBack(); return 'That dispute was already resolved.'; }
         $project_id = (int) $row['project_id'];
+        $fee_percent = tt_project_service_fee_percent(tt_db_project(1000 + $project_id));
 
         // Move the held money according to the decision
         $e = $pdo->prepare("SELECT id, amount FROM payments WHERE project_id = ? AND type = 'escrow' AND status = 'held' ORDER BY id DESC LIMIT 1 FOR UPDATE");
@@ -856,13 +870,13 @@ function tt_admin_resolve_dispute($dispute_id, $decision, $to_freelancer, $to_cl
             if ($to_cli === 0 && $to_free === $held) {
                 // Full release: the same record a normal approval creates, with the fee taken on it
                 $pdo->prepare("UPDATE payments SET status = 'released', service_fee = ? WHERE id = ?")
-                    ->execute([tt_fee_for($held), (int) $escrow['id']]);
+                    ->execute([tt_fee_for($held, $fee_percent), (int) $escrow['id']]);
             } else {
                 // Split or refund: the deposit is settled, and each share is its own record
                 $pdo->prepare("UPDATE payments SET status = 'refunded' WHERE id = ?")->execute([(int) $escrow['id']]);
                 if ($to_free > 0) {
                     $pdo->prepare("INSERT INTO payments (project_id, type, amount, service_fee, status) VALUES (?, 'release', ?, ?, 'released')")
-                        ->execute([$project_id, $to_free, tt_fee_for($to_free)]);
+                        ->execute([$project_id, $to_free, tt_fee_for($to_free, $fee_percent)]);
                 }
                 if ($to_cli > 0) {
                     $pdo->prepare("INSERT INTO payments (project_id, type, amount, service_fee, status) VALUES (?, 'refund', ?, 0, 'refunded')")
@@ -943,7 +957,7 @@ function toptunity_admin_disputes()
 {
     $rows = db()->query("SELECT d.id, d.project_id, d.reason, d.details, d.status, d.decision, d.created_at, d.filed_by,
                                 p.title, p.budget, p.hourly_rate, p.max_hours, p.billing_type, p.deadline, p.created_at AS posted,
-                                p.agreed_amount, p.freelancer_id,
+                                p.agreed_amount, p.freelancer_id, p.service_fee_percent,
                                 fu.name AS filed_name, fu.role AS filed_role,
                                 cu.name AS client_name, fl.name AS freelancer_name
                          FROM disputes d
@@ -980,7 +994,7 @@ function toptunity_admin_disputes()
             'contract' => $hourly ? 'Hourly ₱' . number_format((int) $r['hourly_rate']) . '/hr, up to ' . (int) $r['max_hours'] . ' hours'
                                   : 'Fixed ₱' . number_format((int) ($r['agreed_amount'] ?: $r['budget'])),
             'dates' => 'Posted ' . date('M j, Y', strtotime($r['posted'])) . ' · Deadline ' . $deadline,
-            'deadline' => $deadline, 'held' => $held, 'fee' => tt_fee_for($held),
+            'deadline' => $deadline, 'held' => $held, 'fee' => tt_fee_for($held, $r['service_fee_percent'] ?? null),
             'files' => $files, 'chat' => $chat, 'history' => $history,
         ];
     }
@@ -1070,9 +1084,10 @@ function toptunity_admin_notifications_base()
     return [];
 }
 
-/** The service fee (percent), saved in storage/settings.json. Default 10. */
+/** The service-fee setting file path; the default fee is 10 percent. */
 function tt_settings_file() { return dirname(__DIR__) . '/storage/settings.json'; }
 
+/** Read the configured service-fee percentage, falling back to 10. */
 function tt_service_fee()
 {
     $f = tt_settings_file();
@@ -1080,8 +1095,40 @@ function tt_service_fee()
     return isset($d['service_fee']) ? (int) $d['service_fee'] : 10;
 }
 
+/** Resolve a contract's saved rate, assigning the current rate to legacy active contracts once. */
+function tt_project_service_fee_percent($project)
+{
+    if (!is_array($project) || empty($project['id'])) { return tt_service_fee(); }
+    if (isset($project['service_fee_percent']) && $project['service_fee_percent'] !== null) {
+        return (int) $project['service_fee_percent'];
+    }
+
+    $rate = tt_service_fee();
+    if (in_array($project['contract_status'] ?? '', ['active', 'completed'], true)) {
+        db()->prepare("UPDATE projects SET service_fee_percent = ?
+                       WHERE id = ? AND service_fee_percent IS NULL")
+            ->execute([$rate, (int) $project['id']]);
+    }
+    return $rate;
+}
+
+/** Resolve a displayed project fee by its public project id; sample projects use the current rate. */
+function tt_site_project_service_fee_percent($site_id)
+{
+    static $cache = [];
+    $site_id = (int) $site_id;
+    if (isset($cache[$site_id])) { return $cache[$site_id]; }
+    $project = $site_id >= 1000 ? tt_db_project($site_id) : null;
+    return $cache[$site_id] = tt_project_service_fee_percent($project);
+}
+
+/** Persist the service-fee percentage and the date it took effect. */
 function tt_save_service_fee($pct)
 {
+    $current = tt_service_fee();
+    db()->prepare("UPDATE projects SET service_fee_percent = ?
+                   WHERE contract_status IN ('active', 'completed') AND service_fee_percent IS NULL")
+        ->execute([$current]);
     if (!is_dir(dirname(tt_settings_file()))) { mkdir(dirname(tt_settings_file()), 0775, true); }
     file_put_contents(tt_settings_file(), json_encode(['service_fee' => (int) $pct, 'since' => date('Y-m-d')]), LOCK_EX);
 }
@@ -1572,9 +1619,10 @@ function tt_db_respond_contract($site_id, $accept)
     $pdo = db();
     $pdo->beginTransaction();
     if ($accept) {
-        $stmt = $pdo->prepare("UPDATE projects SET contract_status = 'active', status = 'ongoing', start_date = CURDATE()
+        $stmt = $pdo->prepare("UPDATE projects SET contract_status = 'active', status = 'ongoing', start_date = CURDATE(),
+                                      service_fee_percent = COALESCE(service_fee_percent, ?)
                                WHERE id = ? AND status = 'open' AND deadline >= CURDATE() AND contract_status = 'pending'");
-        $stmt->execute([(int) $project['id']]);
+        $stmt->execute([tt_service_fee(), (int) $project['id']]);
         if (!$stmt->rowCount()) {
             $pdo->rollBack();
             return 'This project is closed or suspended and cannot be contracted.';
@@ -1615,6 +1663,7 @@ function tt_db_freelancer_offers()
    Sample projects are not database rows, so their selected freelancer and
    contract are stored in the settings table (one entry per sample project).
    ========================================================================== */
+/** Load the saved contract state for a sample project, or its default state. */
 function tt_sample_state($site_id)
 {
     $stmt = db()->prepare('SELECT value FROM settings WHERE name = ?');
@@ -1625,6 +1674,7 @@ function tt_sample_state($site_id)
                         : ['freelancer_id' => null, 'contract_status' => 'none', 'agreed' => 0, 'sent_at' => null];
 }
 
+/** Save a sample project's selected freelancer and contract state. */
 function tt_save_sample_state($site_id, $state)
 {
     db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)')
@@ -1696,9 +1746,9 @@ function toptunity_freelancer_saved_ids()
    ========================================================================== */
 
 /** The service fee in pesos for an amount. */
-function tt_fee_for($amount)
+function tt_fee_for($amount, $percent = null)
 {
-    return (int) round($amount * tt_service_fee() / 100);
+    return (int) round($amount * ($percent === null ? tt_service_fee() : (int) $percent) / 100);
 }
 
 /** Active categories managed by the administrator. */
@@ -1719,7 +1769,7 @@ function tt_client_billing_projects()
     $u = tt_current_user();
     if (!$u || $u['role'] !== 'client') { return []; }
     $stmt = db()->prepare("SELECT p.id, p.title, p.deadline, p.status, p.contract_status, p.agreed_amount,
-                                  p.billing_type, p.hourly_rate, p.max_hours,
+                                  p.billing_type, p.hourly_rate, p.max_hours, p.service_fee_percent,
                                   p.freelancer_id, f.name AS freelancer_name,
                                   (SELECT e.status FROM payments e WHERE e.project_id = p.id AND e.type = 'escrow' ORDER BY e.id DESC LIMIT 1) AS escrow_status,
                                   (SELECT e.amount FROM payments e WHERE e.project_id = p.id AND e.type = 'escrow' ORDER BY e.id DESC LIMIT 1) AS escrow_amount
@@ -1790,7 +1840,8 @@ function tt_db_release($site_id)
         $escrow = $stmt->fetch();
         if (!$escrow) { $pdo->rollBack(); return 'There is no held payment to release.'; }
         // The fee is worked out when the payment is released, from the current service fee setting
-        $escrow['service_fee'] = tt_fee_for((int) $escrow['amount']);
+        $fee_percent = tt_project_service_fee_percent($project);
+        $escrow['service_fee'] = tt_fee_for((int) $escrow['amount'], $fee_percent);
         $pdo->prepare("UPDATE payments SET status = 'released', service_fee = ? WHERE id = ?")->execute([(int) $escrow['service_fee'], (int) $escrow['id']]);
         $pdo->prepare("UPDATE projects SET status = 'completed', contract_status = 'completed' WHERE id = ?")->execute([(int) $project['id']]);
         $pdo->commit();
@@ -1833,7 +1884,7 @@ function tt_settle_hourly_core($project)
         $hours->execute([(int) $project['id']]);
         $approved_hours = min((float) $project['max_hours'], (float) $hours->fetchColumn());
         $gross = min((int) $escrow['amount'], (int) round($approved_hours * (int) $project['hourly_rate']));
-        $fee = tt_fee_for($gross);
+        $fee = tt_fee_for($gross, tt_project_service_fee_percent($project));
         $unused = (int) $escrow['amount'] - $gross;
 
         $pdo->prepare("UPDATE payments SET status = 'paid' WHERE id = ?")->execute([(int) $escrow['id']]);
@@ -2458,21 +2509,25 @@ function tt_remove_photo()
    unchanged; real conversations and notifications from the database are added.
    ========================================================================== */
 
+/** Combine this session's demo threads with the signed-in client's real conversations. */
 function toptunity_client_threads()
 {
     return array_merge(tt_apply_demo_thread_read(toptunity_client_threads_demo()), tt_real_threads('client'));
 }
 
+/** Combine this session's demo threads with the signed-in freelancer's real conversations. */
 function toptunity_freelancer_threads()
 {
     return array_merge(tt_apply_demo_thread_read(toptunity_freelancer_threads_demo()), tt_real_threads('freelancer'));
 }
 
+/** Return the real notification records for the signed-in client. */
 function toptunity_client_notifications_all()
 {
     return tt_real_notifications();
 }
 
+/** Return the real notification records for the signed-in freelancer. */
 function toptunity_freelancer_notifications()
 {
     return tt_real_notifications();
@@ -2484,12 +2539,14 @@ function tt_thread_key($t)
     return ($t['name'] ?? '') . '|' . ($t['project_id'] ?? 0);
 }
 
+/** Build the session namespace used to track demo-only read state per user. */
 function tt_demo_session_key()
 {
     $u = tt_current_user();
     return 'demo_' . (int) ($u['id'] ?? 0);
 }
 
+/** Overlay this session's read state on a list of demo conversations. */
 function tt_apply_demo_thread_read($list)
 {
     $read = $_SESSION[tt_demo_session_key()]['read'] ?? [];
@@ -2499,6 +2556,7 @@ function tt_apply_demo_thread_read($list)
     return $list;
 }
 
+/** Mark a demo conversation as read in the current session only. */
 function tt_mark_demo_thread_read($thread)
 {
     $_SESSION[tt_demo_session_key()]['read'][tt_thread_key($thread)] = true;
@@ -2640,6 +2698,7 @@ function tt_notification_key($n)
     return md5(($n['cat'] ?? '') . '|' . ($n['title'] ?? ''));
 }
 
+/** Return the real notification records displayed to the administrator. */
 function toptunity_admin_notifications()
 {
     return tt_real_notifications();
@@ -2899,6 +2958,7 @@ function toptunity_client_threads_demo()
     return [];
 }
 
+/** Demo conversation fixtures are disabled; real threads are loaded separately. */
 function toptunity_freelancer_threads_demo()
 {
     return [];

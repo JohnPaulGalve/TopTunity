@@ -13,6 +13,7 @@ require_once __DIR__ . '/../includes/data.php';
 $status = isset($_GET['status']) && in_array($_GET['status'], ['new', 'reviewed'], true) ? $_GET['status'] : 'new';
 $errors = [];
 
+// Mark the submitted alert as reviewed and return to the current status tab.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['alert_id'])) {
     $error = tt_admin_mark_alert((int) $_POST['alert_id']);
     tt_flash($error ? 'Could not update: ' . $error : 'Alert marked as reviewed.');
@@ -20,6 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['alert_id'])) {
     exit;
 }
 
+// Load alerts for the selected tab and count all alerts still awaiting review.
 $alerts = tt_admin_risk_alerts($status);
 $new_count = (int) db()->query("SELECT COUNT(*) FROM risk_alerts WHERE status = 'new'")->fetchColumn();
 
@@ -78,5 +80,7 @@ include '../includes/client-nav.php';
 </section>
 <?php endforeach; ?>
 <?php endif; ?>
+
+</main>
 
 <?php include '../includes/footer.php'; ?>

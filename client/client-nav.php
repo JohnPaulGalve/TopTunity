@@ -12,6 +12,7 @@ $active_client = isset($active_client) ? $active_client : '';
 $app_shell     = true;
 $me            = toptunity_current_client();
 
+// Define the client navigation entries and their active-page keys.
 $side_links = [
     'dashboard'   => ['client/dashboard.php',    'Client Dashboard',    'home'],
     'post'        => ['client/post-project.php',  'Post a Project',      'plus-circle'],

@@ -9,6 +9,7 @@ $active_client = "projects";
 
 require_once __DIR__ . '/../includes/data.php';
 tt_refresh_project_statuses();   // keeps Overdue in step with the deadline
+// Resolve the review target and accept or decline any submitted client review.
 $rv = !empty($_GET['review']) ? tt_review_target((int) $_GET['review'] + 0 >= 1000 ? (int) $_GET['review'] : 1000 + (int) $_GET['review']) : null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['review_project'])) {
     $review_error = tt_save_client_review((int) $_POST['review_project'], (int) ($_POST['rating'] ?? 0), $_POST['review'] ?? '');
@@ -17,6 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['review_project'])) {
     exit;
 }
 
+// Load project states and normalize the status tabs for the project list.
 $all  = toptunity_freelancer_projects();
 $tabs = ['all' => 'All', 'offer' => 'Project Offers', 'ongoing' => 'Ongoing', 'overdue' => 'Overdue',
          'past' => 'Past Deadline', 'completed' => 'Completed', 'cancelled' => 'Cancelled'];
@@ -24,6 +26,7 @@ $tab  = isset($_GET['tab']) && isset($tabs[$_GET['tab']]) ? $_GET['tab'] : 'all'
 $counts = ['all' => count($all)];
 foreach ($all as $p) { $counts[$p['status']] = ($counts[$p['status']] ?? 0) + 1; }
 
+// Record the freelancer's acceptance or rejection of a project contract offer.
 if (!empty($_POST['respond'])) {
     if ($_POST['respond'] === 'accept' && empty($_POST['agree_policy'])) {
         header('Location: ' . $base_url . 'freelancer/my-projects.php');
@@ -35,6 +38,7 @@ if (!empty($_POST['respond'])) {
     header('Location: ' . $base_url . 'freelancer/my-projects.php');
     exit;
 }
+// Merge direct contract offers with the freelancer's projects, then apply the active tab.
 $offers = array_map(function ($r) {
     return ['id' => 1000 + (int) $r['id'], 'title' => $r['title'], 'client' => $r['client_name'],
             'client_company' => $r['client_company'] ?: '', 'type' => $r['billing_type'],

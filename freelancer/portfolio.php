@@ -29,9 +29,11 @@ $errors  = [];
 $form    = ['title' => '', 'category' => ''];
 $editing = null;
 $edit_key = isset($_GET['edit']) ? (string) $_GET['edit'] : '';
+// Prepopulate the form when an existing portfolio item was selected for editing.
 foreach ($items as $it) { if ($edit_key !== '' && $it['key'] === $edit_key) { $editing = $it; } }
 if ($editing) { $form = ['title' => $editing['title'], 'category' => $editing['category']]; }
 
+// Remove, update, or upload portfolio items based on the submitted action.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? 'upload';
     $key    = (string) ($_POST['key'] ?? '');

@@ -24,6 +24,7 @@ if ($from !== '' && $to !== '' && $from > $to) { $errors[] = 'The "from" date mu
 /** Returns [headers, rows]. Dates are filtered where the report has a date. */
 function rg_build($type, $from, $to)
 {
+    // Share date-range handling across report types that expose a report date.
     $ok = function ($date) use ($from, $to) {
         $t = strtotime($date);
         if ($t === false) { return true; }
@@ -31,6 +32,7 @@ function rg_build($type, $from, $to)
         if ($to !== '' && $t > strtotime($to . ' 23:59:59')) { return false; }
         return true;
     };
+    // Build rows from the selected source: users, projects, transactions, or fees.
     if ($type === 'registrations') {
         $h = ['Date', 'Name', 'Role', 'Email', 'Status'];
         $r = [];
@@ -57,6 +59,7 @@ function rg_build($type, $from, $to)
 
 list($headers, $rows) = rg_build($type, $from, $to);
 
+// Stream the complete report as CSV when a valid download is requested.
 if (!$errors && isset($_GET['download'])) {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $type . '-report-' . date('Y-m-d') . '.csv"');

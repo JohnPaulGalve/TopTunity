@@ -2,7 +2,6 @@
 /**
  * pages/browse-projects.php - Public project listing
  * Search + category filter + sort + pagination (all via GET parameters).
- * Sample data below stands in for a database query.
  */
 $page_title = "Browse Projects";
 $user_role  = "public";
@@ -36,11 +35,13 @@ if (!in_array($group, $work_groups, true)) { $group = ''; }
 if (!isset($sort_options[$sort]))         { $sort = 'best'; }
 
 /* ---------- Helpers local to this page ---------- */
+/** Calculate the full advertised value of a fixed-price or hourly project. */
 function project_total($p)
 {
     return $p['type'] === 'hourly' ? $p['amount'] * $p['max_hours'] : $p['amount'];
 }
 
+/** Convert a project's age in hours to the short label shown in listings. */
 function posted_text($hours)
 {
     if ($hours < 24)  { return 'Posted ' . max(1, $hours) . 'h ago'; }
@@ -204,10 +205,12 @@ $state = ['q' => $q, 'category' => $cat, 'group' => $group, 'sort' => $sort, 'pa
 
         <?php if (!$visible): ?>
           <div class="empty-state empty-state--design">
-            <div class="empty-art"><?= icon('search', 40) ?></div>
+        <div class="empty-art empty-art--illustration">
+          <img src="<?= e(tt_image_url($base_url, 'images/Illustrations/Empty State and Not found/empty.svg')) ?>" alt="">
+        </div>
             <h3>No projects found</h3>
             <p>Try another keyword or category.</p>
-            <a href="browse-projects.php" class="btn btn--dark">Clear Filter</a>
+            <a href="browse-projects.php" class="btn btn--outline">Clear Filter</a>
           </div>
         <?php else: ?>
           <div class="listing">

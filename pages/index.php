@@ -54,6 +54,7 @@ foreach (toptunity_category_catalog() as $category) {
 
 
 /* ---------- Projects shown on the home page: real open projects ranked by tt_project_score ---------- */
+/** Format a project's age for the homepage card. */
 function home_posted_text($hours)
 {
     if ($hours < 24) { return 'Posted ' . max(1, $hours) . 'h ago'; }

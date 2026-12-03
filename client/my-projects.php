@@ -37,6 +37,7 @@ foreach ($projects as $p) {
     if ($p['status'] === 'closed') { $counts['closed']++; }
 }
 
+// Apply the selected status and search filters before calculating the page slice.
 $rows = array_values(array_filter($projects, function ($p) use ($status, $q) {
     if ($status !== 'all' && $p['status'] !== $status) { return false; }
     if ($q !== '' && stripos($p['title'] . ' ' . $p['category'], $q) === false) { return false; }
@@ -57,6 +58,7 @@ $cat_icons = [
     'Mobile App Development' => ['smartphone', 'orange'],
 ];
 
+// Preserve active filters when creating project-list pagination links.
 function mp_url($status, $q, $page = 1)
 {
     $params = [];

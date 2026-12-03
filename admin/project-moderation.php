@@ -12,6 +12,7 @@ $all  = toptunity_admin_projects();
 $tabs = ['all' => 'All', 'open' => 'Open', 'past' => 'Past Deadline', 'ongoing' => 'Ongoing', 'overdue' => 'Overdue',
          'completed' => 'Completed', 'closed' => 'Closed', 'suspended' => 'Suspended', 'cancelled' => 'Cancelled', 'removed' => 'Removed'];
 $status = isset($_GET['status']) && isset($tabs[$_GET['status']]) ? $_GET['status'] : 'all';
+// Apply moderation actions to real projects, preserving the selected status filter.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['moderation_action'] ?? '');
     $error = tt_admin_moderate_project((int) ($_POST['site_id'] ?? 0), $action);
@@ -19,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: ' . $base_url . 'admin/project-moderation.php?status=' . urlencode($status));
     exit;
 }
+// Filter the project list and select the requested project within that filtered set.
 $rows = array_values(array_filter($all, function ($p) use ($status) { return $status === 'all' || $p['status'] === $status; }));
 
 $sel  = null;

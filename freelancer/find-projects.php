@@ -9,6 +9,7 @@ $active_client = "find";
 require_once __DIR__ . '/../includes/data.php';
 tt_handle_favourite();
 
+// Load categories and normalize search, work-type, group, and pagination filters.
 $categories = toptunity_category_catalog();
 $skills     = false ? toptunity_freelancer(1)['skills'] : [];
 
@@ -22,6 +23,7 @@ $page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
 $per_page = 5;
 
 $rows = [];
+// Attach project details and skill-match scores before filtering the listings.
 foreach (toptunity_listing() as $row) {
     $full = toptunity_project($row['id']);
     $req  = $full ? $full['skills'] : [];
@@ -33,6 +35,7 @@ foreach (toptunity_listing() as $row) {
 $counts = array_fill_keys($categories, 0);
 foreach ($rows as $r) { $counts[$r['category']] = ($counts[$r['category']] ?? 0) + 1; }
 
+// Filter listings and rank the results by skill match.
 $results = array_values(array_filter($rows, function ($r) use ($q, $cat, $type, $group) {
     if ($group !== '' && ($r['group'] ?? '') !== $group) { return false; }
     if ($cat !== '' && $r['category'] !== $cat) { return false; }
@@ -47,10 +50,12 @@ $sorted = $rows; usort($sorted, function ($a, $b) { return $b['match'] <=> $a['m
 $recommended = array_slice($sorted, 0, 2);
 
 $total       = count($results);
+// Clamp the page number and select the visible listing slice.
 $total_pages = max(1, (int) ceil($total / $per_page));
 $page        = min($page, $total_pages);
 $visible     = array_slice($results, ($page - 1) * $per_page, $per_page);
 
+// Build project-list URLs that retain the selected filters and page.
 function fp_url($q, $cat, $type, $page = 1, $group = null)
 {
     $group = $group ?? ($GLOBALS['group'] ?? '');

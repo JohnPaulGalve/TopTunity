@@ -1,7 +1,7 @@
 <?php
 /**
  * pages/project-details.php - Public project view
- * Reads ?id= from the URL. Sample data below stands in for a database query.
+ * Reads ?id= from the URL and shows a not-found state when it is unavailable.
  */
 $user_role = "public";
 $base_url  = "/TopTunity/";
@@ -15,6 +15,7 @@ $page_title = $project ? $project['title'] : 'Project not found';
 include '../includes/header.php';
 include '../includes/nav.php';
 
+/** Format a project date for display on the detail page. */
 function fmt_date($ymd)
 {
     return date('M d, Y', strtotime($ymd));

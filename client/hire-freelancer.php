@@ -9,6 +9,7 @@ $active_client = "freelancers";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Load the selected freelancer and make sample project state consistent with saved projects.
 $fid = isset($_GET['freelancer']) ? (int) $_GET['freelancer'] : 1;
 $f   = toptunity_freelancer($fid);
 if (!$f) {
@@ -36,6 +37,7 @@ $project_id = (int) ($_GET['project'] ?? $_POST['project'] ?? 0);
 $project = $project_id && isset($projects[$project_id]) ? $projects[$project_id] : null;
 $step = $_GET['step'] ?? 'select';
 
+// Advance the hiring flow or submit a contract after validating the selected project and terms.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'continue') {
@@ -96,6 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Determine whether the selected project can be contracted or already has an offer.
 $is_sent = $project
     && (int) ($project['freelancer_id'] ?? 0) > 0
     && (int) ($project['freelancer_id'] ?? 0) === (int) ($f['user_id'] ?? $fid)

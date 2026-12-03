@@ -9,6 +9,7 @@ $active_client = "users";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Save a user-status change and preserve the current list, search, and selection.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $act = (string) ($_POST['action'] ?? '');
     $id = (int) ($_POST['user_id'] ?? 0);
@@ -23,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
+// Select the user role, apply the search, and choose a user for the detail panel.
 $all     = toptunity_admin_users();
 $tab     = isset($_GET['tab']) && $_GET['tab'] === 'freelancers' ? 'freelancers' : 'clients';
 $role    = $tab === 'clients' ? 'client' : 'freelancer';

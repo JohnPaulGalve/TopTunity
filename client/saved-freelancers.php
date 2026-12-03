@@ -8,6 +8,8 @@ $base_url      = (rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/') . '/');
 $active_client = "freelancers";
 
 require_once __DIR__ . '/../includes/data.php';
+
+// Resolve the client's saved freelancer IDs into profiles for the list.
 tt_handle_favourite();
 
 $saved = array_filter(array_map('toptunity_freelancer', toptunity_saved_freelancer_ids()));

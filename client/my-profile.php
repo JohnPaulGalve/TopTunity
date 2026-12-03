@@ -9,6 +9,7 @@ $active_client = "";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Handle profile-photo removal, avatar selection, and photo-upload actions.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['remove_photo'])) {
     tt_remove_photo();
     tt_flash('Your profile photo was removed.');
@@ -30,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['photo'])) {
     exit;
 }
 
+// Save the client's profile fields and redirect after the submitted changes.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cur = tt_client_profile() ?: [];
     $data = [
@@ -47,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
+// Load profile reviews and calculate their rating distribution for display.
 $me      = toptunity_current_client();
 $reviews = toptunity_client_reviews();
 $tab     = isset($_GET['tab']) && $_GET['tab'] === 'business' ? 'business' : 'personal';

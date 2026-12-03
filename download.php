@@ -6,6 +6,7 @@
  */
 require_once __DIR__ . '/includes/data.php';
 
+/** Stream a stored upload with a safe display name and an appropriate content type. */
 function tt_send_file($stored, $name)
 {
     $path = __DIR__ . '/storage/uploads/' . basename($stored);

@@ -1,6 +1,8 @@
--- Demo data for visual presentation. Run after schema.sql and all database/*.sql migrations.
--- Safe to run repeatedly. Demo password for every account: Demo12345
--- Cleanup: run database/demo-cleanup.sql
+-- Demo data for visual presentation and workflow testing.
+-- Run schema.sql, then migrations (project-service-fee.sql after contracts.sql and
+-- project-removal.sql after work-logs.sql), then this file.
+-- Safe to run repeatedly. Demo password for every seeded account: Demo12345
+-- Cleanup: run database/demo-cleanup.sql; it removes demo rows but keeps shared categories and skills.
 
 SET @demo_password_hash := '$2y$10$i9czN7gzkC4Aipq1ZfluK.1n8WjL6Bnu6BZIH8HAVJhHg.P4BCNkG';
 
@@ -55,7 +57,7 @@ FROM (
 JOIN categories c ON c.name = x.category
 WHERE NOT EXISTS (SELECT 1 FROM skills s WHERE s.name = x.name);
 
--- Ten clients and ten freelancers. Existing demo accounts are reused by email.
+-- Demo clients, freelancers, and an administrator. Existing demo accounts are reused by email.
 INSERT IGNORE INTO users (name, email, password_hash, role, status) VALUES
   ('Andrea Reyes', 'andrea.reyes@demo.toptunity.local', @demo_password_hash, 'client', 'active'),
   ('Mark Santos', 'mark.santos@demo.toptunity.local', @demo_password_hash, 'client', 'active'),
@@ -76,7 +78,10 @@ INSERT IGNORE INTO users (name, email, password_hash, role, status) VALUES
   ('Ana Mendoza', 'ana.mendoza@demo.toptunity.local', @demo_password_hash, 'freelancer', 'active'),
   ('Paolo Garcia', 'paolo.garcia@demo.toptunity.local', @demo_password_hash, 'freelancer', 'active'),
   ('Rhea Santos', 'rhea.santos@demo.toptunity.local', @demo_password_hash, 'freelancer', 'active'),
-  ('Kyla Torres', 'kyla.torres@demo.toptunity.local', @demo_password_hash, 'freelancer', 'active');
+  ('Kyla Torres', 'kyla.torres@demo.toptunity.local', @demo_password_hash, 'freelancer', 'active'),
+  ('Demo Administrator', 'admin@demo.toptunity.local', @demo_password_hash, 'admin', 'active'),
+  ('Samira Demo', 'samira.suspended@demo.toptunity.local', @demo_password_hash, 'freelancer', 'suspended'),
+  ('Alex Demo', 'alex.deactivated@demo.toptunity.local', @demo_password_hash, 'client', 'deactivated');
 
 INSERT INTO client_profiles (user_id, company, location, phone, about)
 SELECT u.id, x.company, x.location, x.phone, x.about
@@ -95,6 +100,14 @@ FROM (
 JOIN users u ON u.email = x.email
 ON DUPLICATE KEY UPDATE company = VALUES(company), location = VALUES(location), phone = VALUES(phone), about = VALUES(about);
 
+INSERT INTO client_profiles (user_id, company, location, phone, about)
+SELECT id, 'Demo Archive Client', 'Pasig City, Philippines', '+63 900 000 0301', 'A deactivated demo account for administrator account-status screens.'
+FROM users WHERE email = 'alex.deactivated@demo.toptunity.local'
+ON DUPLICATE KEY UPDATE company = VALUES(company), location = VALUES(location), phone = VALUES(phone), about = VALUES(about);
+
+UPDATE users SET status_changed_at = DATE_SUB(NOW(), INTERVAL 14 DAY)
+WHERE email IN ('samira.suspended@demo.toptunity.local', 'alex.deactivated@demo.toptunity.local');
+
 INSERT INTO freelancer_profiles (user_id, title, location, hourly_rate, languages, about, available, phone)
 SELECT u.id, x.title, x.location, x.rate, x.languages, x.about, x.available, x.phone
 FROM (
@@ -110,6 +123,13 @@ FROM (
   SELECT 'kyla.torres@demo.toptunity.local', 'Product Designer and Frontend Developer', 'Quezon City, Philippines', 560, 'English, Filipino', 'I combine Figma prototyping with React and accessible HTML/CSS to deliver polished product experiences.', 0, '+63 917 555 0210'
 ) x
 JOIN users u ON u.email = x.email
+ON DUPLICATE KEY UPDATE title = VALUES(title), location = VALUES(location), hourly_rate = VALUES(hourly_rate),
+  languages = VALUES(languages), about = VALUES(about), available = VALUES(available), phone = VALUES(phone);
+
+INSERT INTO freelancer_profiles (user_id, title, location, hourly_rate, languages, about, available, phone)
+SELECT id, 'Demo Account on Hold', 'Pasig City, Philippines', 300, 'English, Filipino',
+       'A suspended demo profile used to preview administrator account-status screens.', 0, '+63 900 000 0302'
+FROM users WHERE email = 'samira.suspended@demo.toptunity.local'
 ON DUPLICATE KEY UPDATE title = VALUES(title), location = VALUES(location), hourly_rate = VALUES(hourly_rate),
   languages = VALUES(languages), about = VALUES(about), available = VALUES(available), phone = VALUES(phone);
 
@@ -163,6 +183,37 @@ JOIN categories cat ON cat.name = x.category
 LEFT JOIN users f ON f.email = x.freelancer_email
 WHERE NOT EXISTS (SELECT 1 FROM projects p WHERE p.client_id = c.id AND p.title = x.title);
 
+-- Additional projects make admin moderation, overdue work, contract offers, and removal visible.
+INSERT INTO projects
+  (client_id, category_id, title, description, billing_type, budget, hourly_rate, max_hours, deadline,
+   status, contract_status, freelancer_id, agreed_amount, start_date, contract_sent_at,
+   removed_from_status, removed_at, late_work_allowed, created_at)
+SELECT c.id, cat.id, x.title, x.description, x.billing_type, x.budget, x.hourly_rate, x.max_hours,
+       DATE_ADD(CURDATE(), INTERVAL x.deadline_days DAY), x.project_status, x.contract_status, f.id,
+       x.agreed_amount,
+       CASE WHEN x.contract_status IN ('active', 'completed') THEN DATE_SUB(CURDATE(), INTERVAL x.age_days DAY) ELSE NULL END,
+       CASE WHEN x.contract_status IN ('pending', 'active', 'completed') THEN DATE_SUB(NOW(), INTERVAL x.age_days DAY) ELSE NULL END,
+       x.removed_from_status,
+       CASE WHEN x.project_status = 'removed' THEN DATE_SUB(NOW(), INTERVAL 3 DAY) ELSE NULL END,
+       x.late_work_allowed,
+       DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'Northstar Hourly Support' AS title, 'Provide weekly maintenance and small improvements to the learning portal.' AS description, 'Web Development' AS category, 'noel.garcia@demo.toptunity.local' AS client_email, 'hourly' AS billing_type, 0 AS budget, 520 AS hourly_rate, 20 AS max_hours, 25 AS deadline_days, 'ongoing' AS project_status, 'active' AS contract_status, 'jerome.castillo@demo.toptunity.local' AS freelancer_email, 10400 AS agreed_amount, NULL AS removed_from_status, 0 AS late_work_allowed, 8 AS age_days UNION ALL
+  SELECT 'Ramos Brand Kit Contract Offer', 'Prepare the final logo package and print-ready bakery packaging files.', 'Graphic Design', 'liza.ramos@demo.toptunity.local', 'fixed', 16000, 0, 0, 30, 'open', 'pending', 'bea.lim@demo.toptunity.local', 14800, NULL, 0, 3 UNION ALL
+  SELECT 'Green Basket Product Copy Selection', 'Write product descriptions for a seasonal grocery collection.', 'Writing and Content', 'rhea.villanueva@demo.toptunity.local', 'fixed', 14000, 0, 0, 20, 'open', 'pending', 'ana.mendoza@demo.toptunity.local', 13200, NULL, 0, 2 UNION ALL
+  SELECT 'Cruz Fitness Campaign Support', 'Create and report on a month-long campaign for the studio launch.', 'Digital Marketing', 'dante.cruz@demo.toptunity.local', 'hourly', 0, 420, 30, -5, 'overdue', 'active', 'paolo.garcia@demo.toptunity.local', 12600, NULL, 1, 38 UNION ALL
+  SELECT 'Dizon Cancelled Resort Guide', 'Draft a visitor guide for the resort, including local transport and activity details.', 'Writing and Content', 'carlo.dizon@demo.toptunity.local', 'fixed', 9000, 0, 0, 22, 'cancelled', 'none', NULL, 0, NULL, 0, 12 UNION ALL
+  SELECT 'Ramos Removed Draft Listing', 'An archived demo listing retained to preview the administrator restore flow.', 'Graphic Design', 'liza.ramos@demo.toptunity.local', 'fixed', 8000, 0, 0, 28, 'removed', 'none', NULL, 0, 'open', 0, 18 UNION ALL
+  SELECT 'Noel Closed Social Calendar', 'Plan a short social content calendar for the learning hub.', 'Digital Marketing', 'noel.garcia@demo.toptunity.local', 'fixed', 12000, 0, 0, 18, 'closed', 'none', NULL, 0, NULL, 0, 24 UNION ALL
+  SELECT 'Lim Suspended Driver Portal', 'Build a dashboard for dispatch and driver assignments.', 'Web Development', 'grace.lim@demo.toptunity.local', 'fixed', 42000, 0, 0, 26, 'suspended', 'none', NULL, 0, NULL, 0, 16 UNION ALL
+  SELECT 'Flores Past Deadline Catalog', 'Organize product categories and improve an existing catalog page.', 'Graphic Design', 'mia.flores@demo.toptunity.local', 'fixed', 11000, 0, 0, -10, 'open', 'none', NULL, 0, NULL, 0, 31 UNION ALL
+  SELECT 'Lokal Campaign Reopened after Decline', 'Prepare a local campaign plan with a clear content calendar and simple reporting.', 'Digital Marketing', 'andrea.reyes@demo.toptunity.local', 'fixed', 18000, 0, 0, 26, 'open', 'none', NULL, 0, NULL, 0, 4
+) x
+JOIN users c ON c.email = x.client_email
+JOIN categories cat ON cat.name = x.category
+LEFT JOIN users f ON f.email = x.freelancer_email
+WHERE NOT EXISTS (SELECT 1 FROM projects p WHERE p.client_id = c.id AND p.title = x.title);
+
 -- Skills required by each seeded project.
 INSERT IGNORE INTO project_skills (project_id, skill_id)
 SELECT p.id, s.id
@@ -183,6 +234,20 @@ FROM (
   SELECT 'Ramos Bakehouse Promo Video', 'Premiere Pro' UNION ALL SELECT 'Ramos Bakehouse Promo Video', 'After Effects' UNION ALL
   SELECT 'Green Basket Inventory Cleanup', 'Data Entry' UNION ALL SELECT 'Green Basket Inventory Cleanup', 'Microsoft Excel' UNION ALL
   SELECT 'Northstar Enrollment Records', 'Microsoft Excel' UNION ALL SELECT 'Northstar Enrollment Records', 'Virtual Assistance'
+) x
+JOIN projects p ON p.title = x.title
+JOIN skills s ON s.name = x.skill
+JOIN users c ON c.id = p.client_id AND c.email LIKE '%@demo.toptunity.local';
+
+INSERT IGNORE INTO project_skills (project_id, skill_id)
+SELECT p.id, s.id
+FROM (
+  SELECT 'Northstar Hourly Support' AS title, 'PHP' AS skill UNION ALL SELECT 'Northstar Hourly Support', 'MySQL' UNION ALL
+  SELECT 'Ramos Brand Kit Contract Offer', 'Logo Design' UNION ALL SELECT 'Ramos Brand Kit Contract Offer', 'Adobe Illustrator' UNION ALL
+  SELECT 'Green Basket Product Copy Selection', 'Copywriting' UNION ALL SELECT 'Green Basket Product Copy Selection', 'SEO' UNION ALL
+  SELECT 'Cruz Fitness Campaign Support', 'Social Media Marketing' UNION ALL SELECT 'Cruz Fitness Campaign Support', 'Google Ads' UNION ALL
+  SELECT 'Flores Past Deadline Catalog', 'Photoshop' UNION ALL SELECT 'Flores Past Deadline Catalog', 'Adobe Illustrator' UNION ALL
+  SELECT 'Lokal Campaign Reopened after Decline', 'Social Media Marketing' UNION ALL SELECT 'Lokal Campaign Reopened after Decline', 'Google Ads'
 ) x
 JOIN projects p ON p.title = x.title
 JOIN skills s ON s.name = x.skill
@@ -213,6 +278,29 @@ FROM (
   SELECT 'Ramos Bakehouse Promo Video', 'noel.bautista@demo.toptunity.local', 14500, 10, 'I will assemble the supplied footage into a warm short profile with readable captions and a clean audio mix.', 'selected', 47 UNION ALL
   SELECT 'Green Basket Inventory Cleanup', 'rhea.santos@demo.toptunity.local', 240, 24, 'I will reconcile the sheet, document any uncertain records, and provide a reusable weekly stock template.', 'pending', 1 UNION ALL
   SELECT 'Northstar Enrollment Records', 'rhea.santos@demo.toptunity.local', 10500, 10, 'I will clean the enrollment list, preserve an audit copy, and build a tracker that staff can update safely.', 'selected', 83
+) x
+JOIN projects p ON p.title = x.title
+JOIN users c ON c.id = p.client_id AND c.email LIKE '%@demo.toptunity.local'
+JOIN users f ON f.email = x.email
+WHERE NOT EXISTS (
+  SELECT 1 FROM proposals old WHERE old.project_id = p.id AND old.freelancer_id = f.id
+);
+
+INSERT INTO proposals (project_id, freelancer_id, offer, days, cover_letter, status, created_at)
+SELECT p.id, f.id, x.offer, x.days, x.cover_letter, x.proposal_status, DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'Northstar Hourly Support' AS title, 'jerome.castillo@demo.toptunity.local' AS email, 520 AS offer, 20 AS days, 'I can maintain the portal in short, reviewable updates and document each change for the learning team.' AS cover_letter, 'selected' AS proposal_status, 8 AS age_days UNION ALL
+  SELECT 'Ramos Brand Kit Contract Offer', 'bea.lim@demo.toptunity.local', 14800, 12, 'I will deliver the final logo variations and packaging artwork with source files organized for future edits.', 'selected', 3 UNION ALL
+  SELECT 'Green Basket Product Copy Selection', 'ana.mendoza@demo.toptunity.local', 13200, 12, 'I will build a consistent product voice, prepare the descriptions, and provide a short editing guide.', 'selected', 2 UNION ALL
+  SELECT 'Green Basket Product Copy Selection', 'rhea.santos@demo.toptunity.local', 13800, 14, 'I can organize the product details first and prepare accurate copy in a clear spreadsheet for review.', 'pending', 4 UNION ALL
+  SELECT 'Cruz Fitness Campaign Support', 'paolo.garcia@demo.toptunity.local', 420, 30, 'I will review current campaign performance, create weekly content, and keep the reporting easy to compare.', 'selected', 38 UNION ALL
+  SELECT 'Ramos Removed Draft Listing', 'janelle.aquino@demo.toptunity.local', 7600, 10, 'I can prepare a compact brand direction and clear handoff files if this archived brief is restored.', 'pending', 19 UNION ALL
+  SELECT 'Noel Closed Social Calendar', 'paolo.garcia@demo.toptunity.local', 11800, 15, 'I can propose a practical schedule with reusable post formats and a simple measurement plan.', 'not_selected', 25 UNION ALL
+  SELECT 'Lim Suspended Driver Portal', 'jerome.castillo@demo.toptunity.local', 40500, 28, 'I will map the driver and dispatcher workflows before implementing the portal and its access rules.', 'pending', 17 UNION ALL
+  SELECT 'Flores Past Deadline Catalog', 'bea.lim@demo.toptunity.local', 10800, 9, 'I can improve the catalog hierarchy and deliver a consistent visual treatment for product groups.', 'pending', 32 UNION ALL
+  SELECT 'Lokal Campaign Reopened after Decline', 'ana.mendoza@demo.toptunity.local', 17500, 18, 'I will prepare the messaging and content plan with review points so the team can adjust early.', 'declined', 5 UNION ALL
+  SELECT 'Lokal Campaign Reopened after Decline', 'paolo.garcia@demo.toptunity.local', 18000, 20, 'I can create a measured local launch plan with campaign variations and weekly reporting.', 'pending', 3 UNION ALL
+  SELECT 'Dizon Cancelled Resort Guide', 'ana.mendoza@demo.toptunity.local', 8500, 10, 'I can organize the visitor information into useful sections and keep the tone welcoming and concise.', 'withdrawn', 13
 ) x
 JOIN projects p ON p.title = x.title
 JOIN users c ON c.id = p.client_id AND c.email LIKE '%@demo.toptunity.local'
@@ -322,6 +410,279 @@ FROM (
   SELECT 'paolo.garcia@demo.toptunity.local', 'projects', 'Contract in progress', 'The Kape Lokal Launch Campaign contract is active.', 1, 18
 ) x
 JOIN users u ON u.email = x.email
+WHERE NOT EXISTS (
+  SELECT 1 FROM notifications old
+  WHERE old.user_id = u.id AND old.title = x.title AND old.body = x.body
+);
+
+-- Hour logs and submissions populate the active work, review, and hourly-billing screens.
+INSERT INTO work_logs (project_id, freelancer_id, work_date, hours, task, status, review_note, created_at)
+SELECT p.id, f.id, DATE_SUB(CURDATE(), INTERVAL x.days_ago DAY), x.hours, x.task, x.status, x.review_note,
+       DATE_SUB(NOW(), INTERVAL x.days_ago DAY)
+FROM (
+  SELECT 'Northstar Hourly Support' AS title, 'jerome.castillo@demo.toptunity.local' AS freelancer_email, 4 AS days_ago, 2.50 AS hours, 'Reviewed error logs and corrected two portal navigation issues.' AS task, 'approved' AS status, NULL AS review_note UNION ALL
+  SELECT 'Northstar Hourly Support', 'jerome.castillo@demo.toptunity.local', 2, 2.00, 'Updated the course listing query and added pagination checks.', 'approved', NULL UNION ALL
+  SELECT 'Northstar Hourly Support', 'jerome.castillo@demo.toptunity.local', 1, 1.50, 'Prepared a small responsive layout fix for the student dashboard.', 'pending', NULL UNION ALL
+  SELECT 'Cruz Fitness Campaign Support', 'paolo.garcia@demo.toptunity.local', 3, 3.00, 'Reviewed campaign results and drafted the next set of audience variations.', 'approved', NULL UNION ALL
+  SELECT 'Cruz Fitness Campaign Support', 'paolo.garcia@demo.toptunity.local', 1, 2.00, 'Prepared the weekly content calendar and performance summary.', 'pending', NULL
+) x
+JOIN projects p ON p.title = x.title
+JOIN users c ON c.id = p.client_id AND c.email LIKE '%@demo.toptunity.local'
+JOIN users f ON f.email = x.freelancer_email
+WHERE NOT EXISTS (
+  SELECT 1 FROM work_logs old
+  WHERE old.project_id = p.id AND old.freelancer_id = f.id AND old.task = x.task
+);
+
+INSERT INTO project_submissions (project_id, freelancer_id, message, status, review_note, created_at)
+SELECT p.id, f.id, x.message, x.status, x.review_note, DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'Kape Lokal Launch Campaign' AS title, 'paolo.garcia@demo.toptunity.local' AS freelancer_email, 'Shared the first campaign calendar, draft captions, and a short audience test plan for review.' AS message, 'revision' AS status, 'Please include two more weekday variants and clarify the suggested posting times.' AS review_note, 5 AS age_days UNION ALL
+  SELECT 'Kape Lokal Launch Campaign', 'paolo.garcia@demo.toptunity.local', 'Updated the campaign calendar with the weekday variants and posting-time notes. The revised captions are ready for review.', 'pending', NULL, 1 UNION ALL
+  SELECT 'Northstar Hourly Support', 'jerome.castillo@demo.toptunity.local', 'Completed the portal maintenance items and attached a brief change summary for the learning team.', 'pending', NULL, 1
+) x
+JOIN projects p ON p.title = x.title
+JOIN users c ON c.id = p.client_id AND c.email LIKE '%@demo.toptunity.local'
+JOIN users f ON f.email = x.freelancer_email
+WHERE NOT EXISTS (
+  SELECT 1 FROM project_submissions old
+  WHERE old.project_id = p.id AND old.freelancer_id = f.id AND old.message = x.message
+);
+
+-- Payment states include active escrow, an hourly refund, and complete client-side references.
+INSERT INTO payments (project_id, type, amount, service_fee, status, reference, method, transfer_ref, created_at)
+SELECT p.id, x.payment_type, x.amount, x.service_fee, x.payment_status, x.reference, x.method, x.transfer_ref,
+       DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'Northstar Hourly Support' AS title, 'escrow' AS payment_type, 10400 AS amount, 0 AS service_fee, 'held' AS payment_status, 'DEMO-ESCROW-NS-01' AS reference, 'gcash' AS method, 'DEMO-TRANSFER-NS-01' AS transfer_ref, 8 AS age_days UNION ALL
+  SELECT 'Cruz Fitness Campaign Support', 'escrow', 12600, 0, 'held', 'DEMO-ESCROW-CF-01', 'bank', 'DEMO-TRANSFER-CF-01', 38 UNION ALL
+  SELECT 'Dizon Cancelled Resort Guide', 'escrow', 9000, 0, 'paid', 'DEMO-ESCROW-DR-01', 'gcash', 'DEMO-TRANSFER-DR-01', 12 UNION ALL
+  SELECT 'Dizon Cancelled Resort Guide', 'refund', 9000, 0, 'refunded', 'DEMO-REFUND-DR-01', 'gcash', 'DEMO-TRANSFER-DR-02', 10
+) x
+JOIN projects p ON p.title = x.title
+JOIN users c ON c.id = p.client_id AND c.email LIKE '%@demo.toptunity.local'
+WHERE NOT EXISTS (
+  SELECT 1 FROM payments old WHERE old.project_id = p.id AND old.reference = x.reference
+);
+
+-- Withdrawals show pending, completed, and rejected states for the freelancer money screens.
+INSERT INTO withdrawals (freelancer_id, method, account, amount, status, created_at, processed_at, reference)
+SELECT u.id, x.method, x.account, x.amount, x.status, DATE_SUB(NOW(), INTERVAL x.age_days DAY),
+       CASE WHEN x.processed_at IS NULL THEN NULL ELSE DATE_SUB(NOW(), INTERVAL x.processed_at DAY) END,
+       x.reference
+FROM (
+  SELECT 'ana.mendoza@demo.toptunity.local' AS email, 'gcash' AS method, 'DEMO-GCASH-ANA-01' AS account, 2500 AS amount, 'processed' AS status, 35 AS age_days, 34 AS processed_at, 'DEMO-WD-ANA-01' AS reference UNION ALL
+  SELECT 'ana.mendoza@demo.toptunity.local', 'bank', 'DEMO-BANK-ANA-02', 5000, 'pending', 2, NULL, NULL UNION ALL
+  SELECT 'ana.mendoza@demo.toptunity.local', 'gcash', 'DEMO-GCASH-ANA-03', 700, 'rejected', 20, NULL, NULL
+) x
+JOIN users u ON u.email = x.email
+WHERE NOT EXISTS (
+  SELECT 1 FROM withdrawals old
+  WHERE old.freelancer_id = u.id AND old.account = x.account AND old.amount = x.amount
+);
+
+-- Open and resolved moderation records give the administrator dashboards real workflow states.
+INSERT INTO disputes (project_id, filed_by, reason, details, status, decision, created_at)
+SELECT p.id, u.id, x.reason, x.details, x.status, x.decision, DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'Kape Lokal Launch Campaign' AS title, 'andrea.reyes@demo.toptunity.local' AS email, 'Work scope clarification' AS reason, 'The latest campaign draft still misses two agreed content variants. Please review the submitted scope and delivery notes before releasing the held funds.' AS details, 'open' AS status, NULL AS decision, 1 AS age_days UNION ALL
+  SELECT 'Clinic Booking Website', 'mark.santos@demo.toptunity.local', 'Delivery confirmation', 'The booking website was accepted after the clinic staff verified the appointment request and scheduling flows.', 'resolved', 'release_to_freelancer', 40
+) x
+JOIN projects p ON p.title = x.title
+JOIN users c ON c.id = p.client_id AND c.email LIKE '%@demo.toptunity.local'
+JOIN users u ON u.email = x.email
+WHERE NOT EXISTS (
+  SELECT 1 FROM disputes old WHERE old.project_id = p.id AND old.filed_by = u.id AND old.reason = x.reason
+);
+
+INSERT INTO reports (reporter_id, reported_user_id, type, reason, details, status, created_at)
+SELECT reporter.id, reported.id, x.report_type, x.reason, x.details, x.status, DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'andrea.reyes@demo.toptunity.local' AS reporter_email, 'paolo.garcia@demo.toptunity.local' AS reported_email, 'user' AS report_type, 'Profile information needs review' AS reason, 'Please verify that the listed campaign credentials accurately describe prior work before this profile is promoted.' AS details, 'pending' AS status, 2 AS age_days UNION ALL
+  SELECT 'mark.santos@demo.toptunity.local', 'miguel.cruz@demo.toptunity.local', 'project', 'Potentially misleading project update', 'The progress note appears to describe a different project. Please review the attached context and confirm the correct record.', 'resolved', 25 UNION ALL
+  SELECT 'mia.flores@demo.toptunity.local', 'bea.lim@demo.toptunity.local', 'review', 'Review wording concern', 'A review mentions personal contact information that should not be displayed publicly.', 'dismissed', 18
+) x
+JOIN users reporter ON reporter.email = x.reporter_email
+JOIN users reported ON reported.email = x.reported_email
+WHERE NOT EXISTS (
+  SELECT 1 FROM reports old
+  WHERE old.reporter_id = reporter.id AND old.type = x.report_type AND old.reason = x.reason AND old.details = x.details
+);
+
+INSERT INTO risk_alerts (source, project_id, user_id, amount, reason, status, created_at)
+SELECT x.source, p.id, u.id, x.amount, x.reason, x.status, DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'project' AS source, 'Lim Logistics Tracking App' AS title, 'grace.lim@demo.toptunity.local' AS email, 125000 AS amount, 'High project budget: review the scope and payment plan.' AS reason, 'new' AS status, 2 AS age_days UNION ALL
+  SELECT 'proposal', 'Lim Logistics Tracking App', 'jerome.castillo@demo.toptunity.local', 121000, 'Proposal amount is unusually high compared with the posted project budget.', 'reviewed', 1 UNION ALL
+  SELECT 'contract', 'Northstar Hourly Support', 'jerome.castillo@demo.toptunity.local', 10400, 'Hourly contract maximum is high; confirm the agreed hours and rate.', 'new', 8
+) x
+JOIN projects p ON p.title = x.title
+JOIN users c ON c.id = p.client_id AND c.email LIKE '%@demo.toptunity.local'
+JOIN users u ON u.email = x.email
+WHERE NOT EXISTS (
+  SELECT 1 FROM risk_alerts old
+  WHERE old.source = x.source AND old.project_id = p.id AND old.user_id = u.id AND old.reason = x.reason
+);
+
+-- Saved items exercise both freelancer and project bookmark lists.
+INSERT IGNORE INTO saved_items (user_id, kind, item_id, created_at)
+SELECT u.id, x.kind,
+       CASE WHEN x.kind = 'freelancer' THEN 5000 + item.id ELSE 1000 + item.id END,
+       DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'andrea.reyes@demo.toptunity.local' AS saver_email, 'freelancer' AS kind, 'miguel.cruz@demo.toptunity.local' AS item_email, NULL AS item_title, 4 AS age_days UNION ALL
+  SELECT 'liza.ramos@demo.toptunity.local', 'freelancer', 'bea.lim@demo.toptunity.local', NULL, 2 UNION ALL
+  SELECT 'miguel.cruz@demo.toptunity.local', 'project', NULL, 'Lim Logistics Tracking App', 3 UNION ALL
+  SELECT 'rhea.santos@demo.toptunity.local', 'project', NULL, 'Kape Lokal Ordering Website', 1
+) x
+JOIN users u ON u.email = x.saver_email
+JOIN users saver ON saver.id = u.id
+LEFT JOIN users freelancer ON freelancer.email = x.item_email
+LEFT JOIN projects project_item ON project_item.title = x.item_title
+LEFT JOIN users project_client ON project_client.id = project_item.client_id AND project_client.email LIKE '%@demo.toptunity.local'
+JOIN (
+  SELECT id, 'freelancer' AS kind, email AS item_email, NULL AS item_title FROM users
+  UNION ALL
+  SELECT id, 'project' AS kind, NULL AS item_email, title AS item_title FROM projects
+) item ON item.kind = x.kind AND (
+  (x.kind = 'freelancer' AND item.item_email = x.item_email)
+  OR (x.kind = 'project' AND item.item_title = x.item_title)
+)
+WHERE u.email LIKE '%@demo.toptunity.local'
+  AND ((x.kind = 'freelancer' AND freelancer.id IS NOT NULL)
+       OR (x.kind = 'project' AND project_item.id IS NOT NULL AND project_client.id IS NOT NULL));
+
+INSERT INTO platform_reviews (user_id, rating, body, status, created_at)
+SELECT u.id, x.rating, x.body, x.status, DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'andrea.reyes@demo.toptunity.local' AS email, 5 AS rating, 'The project milestones and payment history are easy to follow, and the freelancer communication tools have been useful for our small team.' AS body, 'published' AS status, 30 AS age_days UNION ALL
+  SELECT 'miguel.cruz@demo.toptunity.local', 4, 'I appreciate having the project details, messages, and delivery review in one place. The workflow is clear for client handoffs.', 'new', 5 UNION ALL
+  SELECT 'bea.lim@demo.toptunity.local', 3, 'The platform is straightforward to use, although I would like more portfolio organization options as my client work grows.', 'hidden', 15
+) x
+JOIN users u ON u.email = x.email
+WHERE NOT EXISTS (SELECT 1 FROM platform_reviews old WHERE old.user_id = u.id);
+
+-- Contact requests have no user foreign key, so cleanup removes them by demo email.
+INSERT INTO contact_inquiries (name, email, subject, message, reply, status, created_at, responded_at)
+SELECT x.name, x.email, x.subject, x.message, x.reply, x.status,
+       DATE_SUB(NOW(), INTERVAL x.age_days DAY),
+       CASE WHEN x.status = 'responded' THEN DATE_SUB(NOW(), INTERVAL x.responded_days DAY) ELSE NULL END
+FROM (
+  SELECT 'Jamie Demo' AS name, 'jamie.contact@demo.toptunity.local' AS email, 'Question about project billing' AS subject, 'Could you explain when funds move from held escrow to a freelancer after a client approves the delivery?' AS message, 'Funds remain in escrow until the client approves the submitted work, then the release appears in the payment history.' AS reply, 'responded' AS status, 9 AS age_days, 8 AS responded_days UNION ALL
+  SELECT 'Taylor Demo', 'taylor.contact@demo.toptunity.local', 'Portfolio upload help', 'I would like to know which image formats are supported for freelancer portfolio samples.', NULL, 'new', 1, NULL
+) x
+WHERE NOT EXISTS (
+  SELECT 1 FROM contact_inquiries old
+  WHERE old.email = x.email AND old.subject = x.subject AND old.message = x.message
+);
+
+-- Seed safe references to the shared demo upload images; cleanup deletes only these rows.
+INSERT INTO attachments (owner_type, owner_id, user_id, label, category, original_name, stored_name, size_label, file_type, created_at)
+SELECT 'portfolio', u.id, u.id, x.label, x.category, x.original_name, x.stored_name, 'Demo image', 'image',
+       DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'miguel.cruz@demo.toptunity.local' AS email, 'Ordering dashboard concept' AS label, 'Web Development' AS category, 'ordering-dashboard.png' AS original_name, 'demo-pf-01.png' AS stored_name, 20 AS age_days UNION ALL
+  SELECT 'miguel.cruz@demo.toptunity.local', 'Inventory workflow' , 'Web Development', 'inventory-workflow.png', 'demo-pf-02.png', 16 UNION ALL
+  SELECT 'bea.lim@demo.toptunity.local', 'Bakery identity system', 'Graphic Design', 'bakery-identity.png', 'demo-pf-03.png', 14 UNION ALL
+  SELECT 'janelle.aquino@demo.toptunity.local', 'Mobile booking prototype', 'UI/UX Design', 'booking-prototype.png', 'demo-pf-04.png', 12 UNION ALL
+  SELECT 'ana.mendoza@demo.toptunity.local', 'Product copy sample', 'Writing and Content', 'product-copy-sample.png', 'demo-pf-05.png', 10 UNION ALL
+  SELECT 'paolo.garcia@demo.toptunity.local', 'Campaign reporting sample', 'Digital Marketing', 'campaign-report.png', 'demo-pf-06.png', 8
+) x
+JOIN users u ON u.email = x.email
+WHERE NOT EXISTS (
+  SELECT 1 FROM attachments old
+  WHERE old.owner_type = 'portfolio' AND old.owner_id = u.id AND old.stored_name = x.stored_name
+);
+
+INSERT INTO attachments (owner_type, owner_id, user_id, label, category, original_name, stored_name, size_label, file_type, created_at)
+SELECT x.owner_type, 1000 + p.id, u.id, x.label, x.category, x.original_name, x.stored_name, 'Demo image', 'image',
+       DATE_SUB(NOW(), INTERVAL x.age_days DAY)
+FROM (
+  SELECT 'project' AS owner_type, 'Kape Lokal Ordering Website' AS title, 'andrea.reyes@demo.toptunity.local' AS email, 'Ordering references' AS label, 'Project brief' AS category, 'ordering-references.png' AS original_name, 'demo-pf-07.png' AS stored_name, 3 AS age_days UNION ALL
+  SELECT 'project', 'Ramos Brand Kit Contract Offer', 'liza.ramos@demo.toptunity.local', 'Packaging references', 'Design brief', 'packaging-references.png', 'demo-pf-08.png', 3 UNION ALL
+  SELECT 'deliverable', 'Clinic Booking Website', 'miguel.cruz@demo.toptunity.local', 'Final booking flow preview', 'Final delivery', 'booking-flow.png', 'demo-pf-09.png', 44 UNION ALL
+  SELECT 'deliverable', 'Kape Lokal Launch Campaign', 'paolo.garcia@demo.toptunity.local', 'Campaign calendar preview', 'Work submission', 'campaign-calendar.png', 'demo-pf-10.png', 1
+) x
+JOIN projects p ON p.title = x.title
+JOIN users c ON c.id = p.client_id AND c.email LIKE '%@demo.toptunity.local'
+JOIN users u ON u.email = x.email
+WHERE NOT EXISTS (
+  SELECT 1 FROM attachments old
+  WHERE old.owner_type = x.owner_type AND old.owner_id = 1000 + p.id AND old.stored_name = x.stored_name
+);
+
+INSERT INTO attachments (owner_type, owner_id, user_id, label, category, original_name, stored_name, size_label, file_type, created_at)
+SELECT 'report', r.id, u.id, 'Supporting screenshot', 'Report evidence', 'report-context.png', 'demo-pf-02.png', 'Demo image', 'image', r.created_at
+FROM reports r
+JOIN users u ON u.id = r.reporter_id
+WHERE u.email = 'andrea.reyes@demo.toptunity.local'
+  AND r.reason = 'Profile information needs review'
+  AND NOT EXISTS (
+    SELECT 1 FROM attachments old
+    WHERE old.owner_type = 'report' AND old.owner_id = r.id AND old.stored_name = 'demo-pf-02.png'
+  );
+
+INSERT INTO attachments (owner_type, owner_id, user_id, label, category, original_name, stored_name, size_label, file_type, created_at)
+SELECT 'dispute', d.id, u.id, 'Delivery review evidence', 'Dispute evidence', 'delivery-review.png', 'demo-pf-10.png', 'Demo image', 'image', d.created_at
+FROM disputes d
+JOIN users u ON u.id = d.filed_by
+JOIN projects p ON p.id = d.project_id
+WHERE p.title = 'Kape Lokal Launch Campaign'
+  AND NOT EXISTS (
+    SELECT 1 FROM attachments old
+    WHERE old.owner_type = 'dispute' AND old.owner_id = d.id AND old.stored_name = 'demo-pf-10.png'
+  );
+
+-- Persistent audit events power the administrator activity page and project timelines.
+INSERT INTO audit_logs (user_id, action, target, created_at)
+SELECT u.id, x.action, x.target, x.created_at
+FROM (
+  SELECT p.client_id AS user_id, 'select freelancer' AS action,
+         CONCAT('project #', p.id, ' proposal #', pr.id) AS target,
+         DATE_SUB(p.contract_sent_at, INTERVAL 1 HOUR) AS created_at
+  FROM projects p
+  JOIN proposals pr ON pr.project_id = p.id AND pr.freelancer_id = p.freelancer_id AND pr.status = 'selected'
+  WHERE p.contract_status IN ('pending', 'active', 'completed')
+    AND p.client_id IN (SELECT id FROM users WHERE email LIKE '%@demo.toptunity.local')
+  UNION ALL
+  SELECT p.client_id, 'send contract', CONCAT('project #', p.id, ' ₱', FORMAT(p.agreed_amount, 0)), p.contract_sent_at
+  FROM projects p
+  WHERE p.contract_status IN ('pending', 'active', 'completed')
+    AND p.client_id IN (SELECT id FROM users WHERE email LIKE '%@demo.toptunity.local')
+  UNION ALL
+  SELECT p.freelancer_id, 'accept contract', CONCAT('project #', p.id), p.start_date
+  FROM projects p
+  WHERE p.contract_status IN ('active', 'completed')
+    AND p.freelancer_id IS NOT NULL
+    AND p.client_id IN (SELECT id FROM users WHERE email LIKE '%@demo.toptunity.local')
+  UNION ALL
+  SELECT p.freelancer_id, 'submit work', CONCAT('project #', 1000 + p.id), sub.created_at
+  FROM project_submissions sub
+  JOIN projects p ON p.id = sub.project_id
+  WHERE sub.status IN ('pending', 'approved')
+    AND p.freelancer_id = sub.freelancer_id
+    AND p.client_id IN (SELECT id FROM users WHERE email LIKE '%@demo.toptunity.local')
+  UNION ALL
+  SELECT u.id, CONCAT('withdrawal ', w.status), CONCAT('request #', w.id, ' ₱', FORMAT(w.amount, 0)), w.created_at
+  FROM withdrawals w
+  JOIN users u ON u.id = w.freelancer_id
+  WHERE u.email LIKE '%@demo.toptunity.local'
+) x
+JOIN users u ON u.id = x.user_id
+WHERE x.created_at IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM audit_logs old
+    WHERE old.user_id = x.user_id AND old.action = x.action AND old.target = x.target
+  );
+
+INSERT INTO notifications (user_id, category, title, body, is_read, created_at)
+SELECT u.id, x.category, x.title, x.body, x.is_read, DATE_SUB(NOW(), INTERVAL x.age_hours HOUR)
+FROM (
+  SELECT 'alert' AS category, 'Risk alert needs review' AS title, 'A high-budget project and contract were flagged for administrator review.' AS body, 0 AS is_read, 2 AS age_hours UNION ALL
+  SELECT 'alert', 'New report received', 'A member submitted a profile report that is waiting for review.', 0, 3 UNION ALL
+  SELECT 'contact', 'New contact inquiry', 'A demo visitor asked a question about portfolio uploads.', 1, 24
+) x
+JOIN users u ON u.email = 'admin@demo.toptunity.local'
 WHERE NOT EXISTS (
   SELECT 1 FROM notifications old
   WHERE old.user_id = u.id AND old.title = x.title AND old.body = x.body

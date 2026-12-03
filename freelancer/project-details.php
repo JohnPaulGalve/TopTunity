@@ -12,6 +12,7 @@ require_once __DIR__ . '/../includes/data.php';
 
 $id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 $p  = toptunity_freelancer_project($id);
+$fee_percent = tt_site_project_service_fee_percent($id);
 
 $steps   = ['Project Posted', 'Proposals Submitted', 'Freelancer Selected', 'Contract Accepted', 'Project Started', 'Work Submitted', 'Client Review', 'Completed'];
 // Progress step from the real stage of the project (1 = posted ... 8 = completed)
@@ -26,12 +27,15 @@ if ($p) {
 
 $errors = [];
 $log    = ['date' => date('Y-m-d'), 'hours' => '', 'task' => ''];
+// Save the freelancer's review of the client.
 if ($p && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['review_project'])) {
     $review_error = tt_save_client_review((int) $_POST['review_project'], (int) ($_POST['rating'] ?? 0), $_POST['review'] ?? '');
     tt_flash($review_error ? 'Could not post your review: ' . $review_error : 'Thank you. Your review of the client was posted.');
     header('Location: ' . $base_url . 'freelancer/project-details.php?id=' . (int) $id);
     exit;
 }
+
+// Validate and record work logs for database-backed projects.
 if ($p && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['log_hours'])) {
     $log['date']  = isset($_POST['date']) ? $_POST['date'] : '';
     $log['hours'] = isset($_POST['hours']) ? $_POST['hours'] : '';
@@ -54,6 +58,7 @@ if ($p && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['log_hours'])) {
     }
 }
 
+// Upload and submit deliverables, preserving validation errors for the form.
 if ($p && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_work'])) {
     $up = tt_handle_uploads('deliverables');
     $message = trim((string) ($_POST['message'] ?? ''));
@@ -238,7 +243,7 @@ include '../includes/client-nav.php';
     <?php if ($is_hourly): ?>
     <section class="box">
       <h2>Hourly Billing</h2>
-      <p class="muted">On the End Date, approved hours × your hourly rate, minus the <?= (int) tt_service_fee() ?>% platform fee, goes to your Earnings balance.</p>
+      <p class="muted">On the End Date, approved hours × your hourly rate, minus the <?= (int) $fee_percent ?>% platform fee, goes to your Earnings balance.</p>
     </section>
     <?php endif; ?>
     <?php if ($p['status'] === 'completed'): ?>
@@ -270,7 +275,7 @@ include '../includes/client-nav.php';
   <div class="kv"><span>Agreed amount</span><strong>₱<?= number_format($p['budget']) ?></strong></div>
   <div class="kv"><span>Start date</span><strong><?= e(date('M d, Y', strtotime($p['start']))) ?></strong></div>
   <div class="kv"><span>End date</span><strong><?= e(date('M d, Y', strtotime($p['deadline']))) ?></strong></div>
-  <p class="note-line">The platform service fee is <?= (int) tt_service_fee() ?>%. Payments are simulated and no real money is moved.</p>
+  <p class="note-line">The platform service fee is <?= (int) $fee_percent ?>%. Payments are simulated and no real money is moved.</p>
 </section>
 
 

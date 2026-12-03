@@ -8,6 +8,7 @@ $active_client = "";
 
 require_once __DIR__ . '/../includes/data.php';
 
+// Open a selected notification or mark every admin notification as read.
 if (isset($_GET['open'])) {
     $target = tt_open_notification((string) $_GET['open'], 'admin');
     if ($target) { header('Location: ' . $target); exit; }
@@ -19,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mark_all'])) {
     exit;
 }
 
+// Filter notifications by the selected category and count unread items.
 $all  = toptunity_admin_notifications();
 $tabs = ['all' => 'All', 'past' => 'Projects Past Deadline', 'reports' => 'New Reports', 'disputes' => 'Disputes',
          'withdrawals' => 'Withdrawal Requests', 'inquiries' => 'Inquiries', 'reviews' => 'New Platform Reviews', 'alert' => 'Risk Alerts'];

@@ -1,6 +1,11 @@
 <?php
+/**
+ * Generates a plain-text receipt for a payment owned by the signed-in client.
+ * The payment ID is validated and scoped to the client before any receipt data is returned.
+ */
 require_once __DIR__ . '/../includes/data.php';
 
+// Require a valid client session and a payment ID before looking up the receipt.
 $user = tt_current_user();
 $payment_id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$payment_id || !$user || $user['role'] !== 'client') {
@@ -19,6 +24,7 @@ if (!$payment) {
     exit('Receipt not found.');
 }
 
+// Convert database values into safe, human-readable receipt lines.
 $labels = ['escrow' => 'Deposit', 'release' => 'Payment release', 'refund' => 'Refund', 'hourly_billing' => 'Hourly billing'];
 $safe = static function ($value) {
     return trim(str_replace(["\r", "\n"], ' ', strip_tags((string) $value)));
@@ -41,6 +47,7 @@ if ($payment['type'] === 'release') {
     $receipt[] = 'Net released: PHP ' . number_format((int) $payment['amount'] - (int) $payment['service_fee']);
 }
 
+// Return the receipt as a downloadable text attachment.
 header('Content-Type: text/plain; charset=utf-8');
 header('Content-Disposition: attachment; filename="toptunity-receipt-' . (int) $payment['id'] . '.txt"');
 echo implode("\n", $receipt) . "\n";

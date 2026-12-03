@@ -6,6 +6,7 @@ require_once __DIR__ . '/config.php';
  * Values come from environment variables or an untracked local config file.
  */
 
+/** Render a minimal service-error response and stop the request. */
 function tt_db_error_page($message, $status = 503)
 {
     if (PHP_SAPI !== 'cli' && !headers_sent()) {

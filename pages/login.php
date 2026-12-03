@@ -9,6 +9,7 @@ $base_url  = (rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/') . '/');
 
 require_once __DIR__ . '/../includes/auth.php';
 
+// Sign out before loading the login form when the logout action is requested.
 if (isset($_GET['action']) && $_GET['action'] === 'logout') {
     tt_logout();
     session_start();
@@ -25,6 +26,7 @@ $error = '';
 $email = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Check credentials, account state and role before creating an authenticated session.
     $email    = trim(isset($_POST['email']) ? $_POST['email'] : '');
     $password = isset($_POST['password']) ? $_POST['password'] : '';
 

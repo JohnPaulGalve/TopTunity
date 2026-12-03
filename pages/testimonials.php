@@ -30,6 +30,7 @@ $visible     = array_slice($shown, ($page - 1) * $per_page, $per_page);
 // Average across every review (not just the filtered view)
 $avg = count($all) ? round(array_sum(array_column($all, 'stars')) / count($all), 1) : 0;
 
+/** Build a testimonial link while retaining the selected role and page. */
 function tt_url($role, $page)
 {
     $params = [];

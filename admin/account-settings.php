@@ -8,10 +8,12 @@ $base_url      = (rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/') . '/');
 $active_client = "";
 
 require_once __DIR__ . '/../includes/data.php';
+// Load the signed-in administrator's profile for the account form.
 $me    = toptunity_current_admin();
 $email = tt_current_user() ? tt_current_user()['email'] : '';
 $errors = [];
 
+// Route submissions to password change or profile update, then return with feedback.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['current']) || isset($_POST['new']) || isset($_POST['confirm'])) {
         $error = tt_change_password(

@@ -35,7 +35,7 @@ $open_projects = array_filter(toptunity_client_projects(), function ($p) {
 $pre_project = 0;
 
 $submissions = tt_my_submissions();
-
+// Upload supporting files, then route the request to report or dispute handling.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $up  = tt_handle_uploads('attachments');
     $err = $up['errors'] ? implode(' ', $up['errors']) : null;

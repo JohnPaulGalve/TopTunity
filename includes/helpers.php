@@ -29,6 +29,7 @@ if (!function_exists('tt_avatar_assets')) {
 }
 
 if (!function_exists('tt_random_avatar_asset')) {
+    /** Pick one available regular-user avatar at random. */
     function tt_random_avatar_asset()
     {
         $assets = tt_avatar_assets();
@@ -38,6 +39,7 @@ if (!function_exists('tt_random_avatar_asset')) {
 }
 
 if (!function_exists('tt_valid_avatar_asset')) {
+    /** Return the requested avatar only if it is in the allowed asset list. */
     function tt_valid_avatar_asset($asset, $allow_admin = false)
     {
         return in_array((string) $asset, tt_avatar_assets($allow_admin), true) ? (string) $asset : null;
@@ -45,6 +47,7 @@ if (!function_exists('tt_valid_avatar_asset')) {
 }
 
 if (!function_exists('tt_avatar_asset_for_name')) {
+    /** Find an avatar file whose name matches a normalized display name. */
     function tt_avatar_asset_for_name($name)
     {
         $slug = strtolower(trim((string) $name));
@@ -61,6 +64,7 @@ if (!function_exists('tt_avatar_asset_for_name')) {
 }
 
 if (!function_exists('tt_image_url')) {
+    /** Build a base-relative URL while encoding each path segment. */
     function tt_image_url($base, $path)
     {
         $segments = explode('/', ltrim((string) $path, '/'));
@@ -69,6 +73,7 @@ if (!function_exists('tt_image_url')) {
 }
 
 if (!function_exists('tt_avatar_image_html')) {
+    /** Render a validated avatar image, or an empty string when no avatar is valid. */
     function tt_avatar_image_html($asset, $size, $base, $alt = '', $allow_admin = false)
     {
         $asset = tt_valid_avatar_asset($asset, $allow_admin);
